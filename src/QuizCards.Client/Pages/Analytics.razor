@@ -1,0 +1,104 @@
+@page "/tests/{Id:guid}/analytics"
+@inject ApiClient Api
+
+<PageTitle>Статистика — QuizCards</PageTitle>
+
+<ErrorAlert Message="@error" />
+
+@if (data is null)
+{
+    if (error is null) { <Loading /> }
+}
+else
+{
+    <h1>Статистика: @data.Title</h1>
+    <p><a href="/tests/@data.TestId">← До тесту</a></p>
+
+    <div class="stats">
+        <div class="stat"><b>@data.AttemptCount</b><span class="muted">завершених спроб</span></div>
+        <div class="stat"><b>@data.AveragePercent %</b><span class="muted">середній результат</span></div>
+        <div class="stat"><b>@data.Questions.Count(q => q.IsHard)</b><span class="muted">складних запитань</span></div>
+    </div>
+
+    @if (data.AttemptCount == 0)
+    {
+        <p class="muted" style="margin-top:16px">Тест ще ніхто не пройшов.</p>
+    }
+    else
+    {
+        @* Розподіл результатів: стовпчики за діапазонами відсотків *@
+        <h2>Розподіл результатів</h2>
+        <div class="box">
+            <div class="bars">
+                @for (int i = 0; i < data.Distribution.Length; i++)
+                {
+                    int count = data.Distribution[i];
+                    int height = maxBar == 0 ? 0 : count * 80 / maxBar; // 80 %, щоб лишилось місце для підписів
+                    <div class="bar">
+                        <b>@count</b>
+                        <div style="height:@(height)%"></div>
+                        <span>@Ranges[i]</span>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <h2>Запитання</h2>
+        <p class="muted">Червоним позначено запитання, на які правильно відповіли менше половини учасників.</p>
+        <div class="box">
+            <table>
+                <tr><th>№</th><th>Запитання</th><th>Відповідей</th><th>Правильно</th></tr>
+                @foreach (var q in data.Questions)
+                {
+                    <tr>
+                        <td>@q.Number</td>
+                        <td>@q.Text</td>
+                        <td>@q.AnswersCount</td>
+                        <td>
+                            <div class="row">
+                                <div class="hbar @(q.IsHard ? "hard" : "")" style="flex:1"><div style="width:@(q.CorrectPercent)%"></div></div>
+                                <span>@q.CorrectPercent %</span>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </table>
+        </div>
+
+        <h2>Учасники</h2>
+        <div class="box">
+            <table>
+                <tr><th>Учасник</th><th>Бали</th><th>%</th><th>Дата</th></tr>
+                @foreach (var a in data.Attempts)
+                {
+                    <tr>
+                        <td>@a.UserName</td>
+                        <td>@a.Score.ToString("0.##") / @a.MaxScore.ToString("0.##")</td>
+                        <td>@a.Percent %</td>
+                        <td class="muted">@a.FinishedAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                    </tr>
+                }
+            </table>
+        </div>
+    }
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    static readonly string[] Ranges = ["0–19 %", "20–39 %", "40–59 %", "60–79 %", "80–100 %"];
+
+    AnalyticsDto? data;
+    string? error;
+    int maxBar;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            data = await Api.GetAsync<AnalyticsDto>($"api/tests/{Id}/analytics");
+            maxBar = data.Distribution.DefaultIfEmpty(0).Max();
+        }
+        catch (ApiException ex) { error = ex.Message; }
+    }
+}

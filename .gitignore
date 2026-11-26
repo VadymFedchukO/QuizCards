@@ -1,0 +1,8 @@
+bin/
+obj/
+.vs/
+*.user
+src/QuizCards.Server/appsettings.Development.json
+supabase/.branches
+supabase/.temp
+tests/test-accounts.md

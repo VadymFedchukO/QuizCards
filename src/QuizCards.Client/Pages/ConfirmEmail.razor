@@ -1,0 +1,118 @@
+@page "/confirm"
+@attribute [AllowAnonymous]
+@layout EmptyLayout
+@implements IDisposable
+@inject AuthService Auth
+@inject NavigationManager Nav
+
+<PageTitle>Підтвердження пошти — QuizCards</PageTitle>
+
+<h1>Підтвердження пошти</h1>
+    <p class="auth-subtitle">
+        Ми надіслали 6-значний код на <b>@Email</b>.<br />
+        <span class="muted">Код діє 10 хвилин.</span>
+    </p>
+
+    <ErrorAlert @bind-Message="error" />
+    @if (info != null) { <div class="alert ok">@info</div> }
+
+    <form @onsubmit="Verify">
+        <div class="field">
+            <label for="code">Код із листа</label>
+            <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6"
+                   class="code-input" placeholder="000000" @bind="code" @bind:event="oninput" @bind:after="OnCodeChanged" />
+        </div>
+        <button class="btn primary full big" type="submit" disabled="@busy">Підтвердити</button>
+    </form>
+
+    <p class="auth-footer">
+        Лист не прийшов? Перевірте папку «Спам» або
+        @if (cooldown > 0)
+        {
+            <span class="muted">надішліть повторно через @cooldown с</span>
+        }
+        else
+        {
+            <a href="" @onclick="Resend" @onclick:preventDefault>надішліть повторно</a>
+        }
+    </p>
+    <p class="auth-footer"><a href="/login">Назад до входу</a></p>
+
+@code {
+    [SupplyParameterFromQuery] public string? Email { get; set; }
+
+    string? code, error, info;
+    bool busy;
+    int cooldown;
+    Timer? timer;
+
+    protected override void OnInitialized()
+    {
+        if (string.IsNullOrWhiteSpace(Email)) { Nav.NavigateTo("/login"); return; }
+        StartCooldown(); // код щойно надіслано — повторно можна через хвилину
+    }
+
+    void StartCooldown()
+    {
+        cooldown = 60;
+        timer?.Dispose();
+        timer = new Timer(_ => InvokeAsync(() =>
+        {
+            if (cooldown > 0) cooldown--;
+            StateHasChanged();
+        }), null, 1000, 1000);
+    }
+
+    /// <summary>Щойно введено шосту цифру — підтверджуємо автоматично, без натискання кнопки.</summary>
+    async Task OnCodeChanged()
+    {
+        var digits = new string((code ?? "").Where(char.IsDigit).ToArray());
+        if (digits != code) code = digits; // прибираємо пробіли й літери (наприклад, якщо код вставили з листа)
+        if (digits.Length == 6 && !busy) await Verify();
+    }
+
+    async Task Verify()
+    {
+        error = info = null;
+        var digits = new string((code ?? "").Where(char.IsDigit).ToArray());
+        if (digits.Length != 6) { error = "Код складається з 6 цифр."; return; }
+
+        busy = true;
+        var result = await Auth.VerifyCodeAsync(Email!, digits);
+        busy = false;
+
+        if (result is null)
+        {
+            Nav.NavigateTo("/");
+        }
+        else if (result.Code == "too_many_attempts")
+        {
+            // Після 10 невдалих спроб сервер сам надіслав новий код.
+            error = result.Message;
+            code = "";
+            StartCooldown();
+        }
+        else
+        {
+            error = result.Message;
+        }
+    }
+
+    async Task Resend()
+    {
+        error = info = null;
+        busy = true;
+        var result = await Auth.ResendCodeAsync(Email!);
+        busy = false;
+
+        if (result is null)
+        {
+            info = "Новий код надіслано. Попередній код більше не діє.";
+            code = "";
+            StartCooldown();
+        }
+        else error = result.Message;
+    }
+
+    public void Dispose() => timer?.Dispose();
+}

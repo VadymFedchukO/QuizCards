@@ -1,0 +1,11 @@
+@page "/search"
+@inject NavigationManager Nav
+
+@* Пошук тепер на головній. Старі посилання /search?... ведуть туди ж. *@
+@code {
+    protected override void OnInitialized()
+    {
+        var query = new Uri(Nav.Uri).Query;
+        Nav.NavigateTo("/" + query, replace: true);
+    }
+}

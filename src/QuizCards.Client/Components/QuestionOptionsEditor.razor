@@ -1,0 +1,115 @@
+@* Редактор варіантів відповіді. Для кожного типу запитання — свій вигляд. *@
+
+@switch (Question.Type)
+{
+    case QuestionType.Single:
+    case QuestionType.Multiple:
+        <label>Варіанти (позначте @(Question.Type == QuestionType.Single ? "правильний" : "усі правильні"))</label>
+        @foreach (var o in Question.Options)
+        {
+            <div class="option-row" @key="o">
+                @if (Question.Type == QuestionType.Single)
+                {
+                    <input type="radio" checked="@o.IsCorrect" @onchange="() => MarkOnly(o)" title="Правильна відповідь" />
+                }
+                else
+                {
+                    <input type="checkbox" @bind="o.IsCorrect" title="Правильна відповідь" />
+                }
+                <input type="text" @bind="o.Text" placeholder="Варіант відповіді" />
+                <button type="button" class="btn small danger" @onclick="() => Question.Options.Remove(o)">✕</button>
+            </div>
+        }
+        <button type="button" class="btn small" @onclick="() => Question.Options.Add(new OptionEditDto())">+ Варіант</button>
+        @if (Question.Type == QuestionType.Multiple)
+        {
+            <PartialCreditCheckbox Question="Question" />
+        }
+        break;
+
+    case QuestionType.TrueFalse:
+        <label>Правильна відповідь</label>
+        <div class="row">
+            @foreach (var o in Question.Options)
+            {
+                <label class="check"><input type="radio" checked="@o.IsCorrect" @onchange="() => MarkOnly(o)" /> @o.Text</label>
+            }
+        </div>
+        break;
+
+    case QuestionType.ShortText:
+        <label>Правильні відповіді (кожна в окремому рядку)</label>
+        @foreach (var o in Question.Options)
+        {
+            <div class="option-row" @key="o">
+                <input type="text" @bind="o.Text" placeholder="Правильна відповідь" />
+                <button type="button" class="btn small danger" @onclick="() => Question.Options.Remove(o)">✕</button>
+            </div>
+        }
+        <button type="button" class="btn small" @onclick="() => Question.Options.Add(new OptionEditDto { IsCorrect = true })">+ Ще варіант</button>
+        <label class="check" style="margin-top:10px"><input type="checkbox" @bind="Question.CaseSensitive" /> Враховувати великі й малі літери</label>
+        break;
+
+    case QuestionType.Matching:
+        <label>Пари: ліва частина — права частина</label>
+        @foreach (var o in Question.Options)
+        {
+            <div class="option-row" @key="o">
+                <input type="text" @bind="o.Text" placeholder="Наприклад, Київ" />
+                <span>—</span>
+                <input type="text" @bind="o.MatchText" placeholder="Наприклад, Україна" />
+                <button type="button" class="btn small danger" @onclick="() => Question.Options.Remove(o)">✕</button>
+            </div>
+        }
+        <button type="button" class="btn small" @onclick="() => Question.Options.Add(new OptionEditDto())">+ Пара</button>
+        break;
+
+    case QuestionType.Ordering:
+        <label>Елементи у правильному порядку (учасник побачить їх перемішаними)</label>
+        @for (int i = 0; i < Question.Options.Count; i++)
+        {
+            var o = Question.Options[i];
+            int index = i;
+            <div class="option-row" @key="o">
+                <span class="muted" style="width:20px">@(index + 1).</span>
+                <input type="text" @bind="o.Text" placeholder="Елемент" />
+                <button type="button" class="btn small" disabled="@(index == 0)" @onclick="() => Swap(index, index - 1)">↑</button>
+                <button type="button" class="btn small" disabled="@(index == Question.Options.Count - 1)" @onclick="() => Swap(index, index + 1)">↓</button>
+                <button type="button" class="btn small danger" @onclick="() => Question.Options.Remove(o)">✕</button>
+            </div>
+        }
+        <button type="button" class="btn small" @onclick="() => Question.Options.Add(new OptionEditDto())">+ Елемент</button>
+        <PartialCreditCheckbox Question="Question" />
+        break;
+
+    case QuestionType.FillBlanks:
+        <label>Відповіді для пропусків (кілька варіантів розділяйте «;»)</label>
+        @if (Question.Options.Count == 0)
+        {
+            <p class="muted">Додайте в текст запитання хоча б один пропуск @QuestionRules.Blank</p>
+        }
+        @for (int i = 0; i < Question.Options.Count; i++)
+        {
+            var o = Question.Options[i];
+            int number = i + 1;
+            <div class="option-row" @key="o">
+                <span class="muted" style="width:90px">Пропуск @number</span>
+                <input type="text" @bind="o.Text" placeholder="Правильна відповідь" />
+            </div>
+        }
+        <label class="check" style="margin-top:10px"><input type="checkbox" @bind="Question.CaseSensitive" /> Враховувати великі й малі літери</label>
+        break;
+}
+
+@code {
+    [Parameter, EditorRequired] public QuestionEditDto Question { get; set; } = default!;
+
+    /// <summary>Для «одна відповідь» і «так/ні»: правильним може бути лише один варіант.</summary>
+    void MarkOnly(OptionEditDto chosen)
+    {
+        foreach (var o in Question.Options) o.IsCorrect = o == chosen;
+    }
+
+    void Swap(int a, int b) =>
+        (Question.Options[a], Question.Options[b]) = (Question.Options[b], Question.Options[a]);
+}

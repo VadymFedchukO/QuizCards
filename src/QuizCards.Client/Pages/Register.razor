@@ -1,0 +1,72 @@
+@page "/register"
+@attribute [AllowAnonymous]
+@layout EmptyLayout
+@inject AuthService Auth
+@inject NavigationManager Nav
+
+<PageTitle>Реєстрація — QuizCards</PageTitle>
+
+<h1>Створіть акаунт</h1>
+<p class="auth-subtitle">Це займе хвилину</p>
+
+<ErrorAlert @bind-Message="error" />
+
+<GoogleButton />
+<div class="divider">або поштою</div>
+
+<form @onsubmit="Submit">
+    <div class="field">
+        <label for="name">Ім'я</label>
+        <div class="input-icon">
+            <Icon Name="user" />
+            <input id="name" type="text" autocomplete="name" placeholder="Як до вас звертатися" @bind="name" />
+        </div>
+    </div>
+    <div class="field">
+        <label for="email">Електронна пошта</label>
+        <div class="input-icon">
+            <Icon Name="mail" />
+            <input id="email" type="email" autocomplete="email" placeholder="name@email.com" @bind="email" />
+        </div>
+    </div>
+    <div class="field">
+        <label for="password">Пароль</label>
+        <PasswordInput Id="password" Autocomplete="new-password" Placeholder="Придумайте пароль" @bind-Value="password" />
+        <PasswordRulesList Password="@password" />
+    </div>
+    <div class="field">
+        <label for="password2">Підтвердження пароля</label>
+        <PasswordInput Id="password2" Autocomplete="new-password" Placeholder="Повторіть пароль" @bind-Value="password2" />
+        @if (password2.Length > 0 && password2 != password)
+        {
+            <span class="field-error">Паролі не збігаються</span>
+        }
+    </div>
+    <button class="btn primary full big" type="submit" disabled="@busy">Створити акаунт</button>
+</form>
+
+<p class="auth-footer">Уже маєте акаунт? <a href="/login">Увійти</a></p>
+
+@code {
+    string name = "", email = "", password = "", password2 = "";
+    string? error;
+    bool busy;
+
+    async Task Submit()
+    {
+        error = null;
+        if (string.IsNullOrWhiteSpace(name)) { error = "Введіть ім'я."; return; }
+        if (string.IsNullOrWhiteSpace(email)) { error = "Введіть пошту."; return; }
+        if (PasswordRules.FirstError(password) != null) { error = "Пароль не відповідає вимогам під полем."; return; }
+        if (password != password2) { error = "Паролі не збігаються."; return; }
+
+        busy = true;
+        var request = new RegisterRequest { DisplayName = name.Trim(), Email = email.Trim(), Password = password };
+        var (result, needsConfirmation) = await Auth.RegisterAsync(request);
+        busy = false;
+
+        if (result != null) error = result.Message;
+        else if (needsConfirmation) Nav.NavigateTo("/confirm?email=" + Uri.EscapeDataString(email.Trim()));
+        else Nav.NavigateTo("/");
+    }
+}

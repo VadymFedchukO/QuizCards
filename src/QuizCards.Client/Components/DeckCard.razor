@@ -1,0 +1,14 @@
+@* Картка набору флеш-карток у списках. *@
+<a class="item-card" href="/decks/@Deck.Id">
+    <span class="badge">Картки</span>
+    <h3>@Deck.Title</h3>
+    @if (!string.IsNullOrEmpty(Deck.Description))
+    {
+        <span class="muted">@Deck.Description</span>
+    }
+    <span class="muted">@Deck.CardCount карт. · @Deck.AuthorName</span>
+</a>
+
+@code {
+    [Parameter, EditorRequired] public DeckSummaryDto Deck { get; set; } = default!;
+}

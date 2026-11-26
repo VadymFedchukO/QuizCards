@@ -1,0 +1,18 @@
+@* Картка тесту у списках (головна, бібліотека, пошук). *@
+<a class="item-card" href="/tests/@Test.Id">
+    @if (!string.IsNullOrEmpty(Test.CoverUrl))
+    {
+        <img class="cover" src="@Test.CoverUrl" alt="" />
+    }
+    <span class="badge">Тест</span>
+    <h3>@Test.Title</h3>
+    @if (!string.IsNullOrEmpty(Test.Topic))
+    {
+        <span class="muted">Тема: @Test.Topic</span>
+    }
+    <span class="muted">@Test.QuestionCount запит. · @Test.AuthorName</span>
+</a>
+
+@code {
+    [Parameter, EditorRequired] public TestSummaryDto Test { get; set; } = default!;
+}

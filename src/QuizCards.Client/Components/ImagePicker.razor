@@ -1,0 +1,45 @@
+@inject ApiClient Api
+
+@* Вибір зображення: завантажує файл на сервер і повертає його адресу через Url / UrlChanged. *@
+<div>
+    @if (!string.IsNullOrEmpty(Url))
+    {
+        <img class="thumb" src="@Url" alt="" />
+        <button type="button" class="btn small danger" @onclick="Remove">Прибрати зображення</button>
+    }
+    else
+    {
+        <InputFile accept="image/png,image/jpeg,image/webp,image/gif" OnChange="Upload" disabled="@uploading" />
+    }
+    @if (uploading) { <span class="muted">Завантаження…</span> }
+    <ErrorAlert Message="@error" />
+</div>
+
+@code {
+    [Parameter] public string? Url { get; set; }
+    [Parameter] public EventCallback<string?> UrlChanged { get; set; }
+
+    bool uploading;
+    string? error;
+
+    async Task Upload(InputFileChangeEventArgs e)
+    {
+        error = null;
+        uploading = true;
+        try
+        {
+            var url = await Api.UploadImageAsync(e.File);
+            await UrlChanged.InvokeAsync(url);
+        }
+        catch (ApiException ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            uploading = false;
+        }
+    }
+
+    Task Remove() => UrlChanged.InvokeAsync(null);
+}

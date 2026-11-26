@@ -1,0 +1,72 @@
+@page "/results/{Id:guid}"
+@inject ApiClient Api
+
+<PageTitle>Результат — QuizCards</PageTitle>
+
+<ErrorAlert Message="@error" />
+
+@if (result is null)
+{
+    if (error is null) { <Loading /> }
+}
+else
+{
+    <div class="box" style="text-align:center">
+        <h1>@result.TestTitle</h1>
+        <div class="big-score">@result.Percent %</div>
+        <p>Набрано <b>@result.Score.ToString("0.##")</b> з <b>@result.MaxScore.ToString("0.##")</b> балів</p>
+        @if (result.Status == AttemptStatus.Expired)
+        {
+            <div class="alert warn">Час вийшов — зараховано відповіді, збережені до завершення часу.</div>
+        }
+        <p class="muted">
+            @result.StartedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
+            @if (result.FinishedAt is DateTimeOffset f) { <span>· тривалість @Duration(f - result.StartedAt)</span> }
+        </p>
+        <div class="row" style="justify-content:center">
+            <a class="btn primary" href="/tests/@result.TestId">До тесту</a>
+            <a class="btn" href="/">На головну</a>
+        </div>
+    </div>
+
+    <h2>Відповіді</h2>
+    @if (!result.AnswersShown)
+    {
+        <p class="muted">Автор тесту приховав правильні відповіді. Видно лише, чи зараховано відповідь.</p>
+    }
+
+    @foreach (var q in result.Questions)
+    {
+        bool partial = !q.IsCorrect && q.PointsAwarded > 0;
+        <div class="box result-q @(q.IsCorrect ? "right" : partial ? "partial" : "wrong")">
+            <div class="row between">
+                <h3>@q.Number. @q.Text</h3>
+                <span class="badge">@q.PointsAwarded.ToString("0.##") / @q.Points.ToString("0.##")</span>
+            </div>
+            <p style="margin:6px 0 0">
+                Ваша відповідь: <b>@(string.IsNullOrWhiteSpace(q.YourAnswer) ? "— немає —" : q.YourAnswer)</b>
+                @(q.IsCorrect ? " ✓" : partial ? " — частково" : " ✗")
+            </p>
+            @if (q.CorrectAnswer != null && !q.IsCorrect)
+            {
+                <p style="margin:4px 0 0; color:var(--ok)">Правильна відповідь: @q.CorrectAnswer</p>
+            }
+        </div>
+    }
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    ResultDto? result;
+    string? error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try { result = await Api.GetAsync<ResultDto>($"api/attempts/{Id}/result"); }
+        catch (ApiException ex) { error = ex.Message; }
+    }
+
+    static string Duration(TimeSpan t) =>
+        t.TotalHours >= 1 ? $"{(int)t.TotalHours} год {t.Minutes} хв" : $"{t.Minutes} хв {t.Seconds} с";
+}

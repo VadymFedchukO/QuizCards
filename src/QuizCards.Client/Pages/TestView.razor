@@ -1,0 +1,130 @@
+@page "/tests/{Id:guid}"
+@inject ApiClient Api
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>@(test?.Title ?? "Тест") — QuizCards</PageTitle>
+
+<ErrorAlert Message="@error" />
+
+@if (test is null)
+{
+    if (error is null) { <Loading /> }
+}
+else
+{
+    <div class="box">
+        @if (!string.IsNullOrEmpty(test.CoverUrl))
+        {
+            <img src="@test.CoverUrl" alt="" style="max-height:200px; border-radius:8px; margin-bottom:12px" />
+        }
+        <h1>@test.Title</h1>
+        @if (!string.IsNullOrEmpty(test.Description)) { <p>@test.Description</p> }
+
+        <div class="row muted" style="margin-bottom:14px">
+            <span>Автор: @test.AuthorName</span>
+            <span>· @test.QuestionCount запитань</span>
+            @if (!string.IsNullOrEmpty(test.Topic)) { <span>· Тема: @test.Topic</span> }
+            <span>· @(test.TimeLimitMinutes is int m ? $"{m} хв" : "без обмеження часу")</span>
+            @if (test.MaxAttempts is int max) { <span>· спроб: @test.AttemptsUsed з @max</span> }
+            <span class="badge">@Names.Of(test.Visibility)</span>
+        </div>
+
+        <div class="row">
+            @if (test.InProgressAttemptId is Guid attemptId)
+            {
+                <a class="btn primary" href="/attempts/@attemptId">Продовжити проходження</a>
+            }
+            else
+            {
+                <button class="btn primary" @onclick="Start" disabled="@(busy || LimitReached)">Почати тест</button>
+            }
+            <button class="btn" @onclick="MakeDeck" disabled="@busy">Вивчати як картки</button>
+            @if (!test.IsMine)
+            {
+                <button class="btn" @onclick="ToggleSave" disabled="@busy">@(test.IsSaved ? "Прибрати зі збережених" : "Зберегти")</button>
+            }
+            <button class="btn" @onclick="Copy" disabled="@busy">Створити копію</button>
+        </div>
+        @if (LimitReached) { <p class="muted">Ви використали всі спроби.</p> }
+    </div>
+
+    @if (test.IsMine)
+    {
+        <div class="box">
+            <h3>Керування тестом</h3>
+            <p class="muted">
+                Код доступу: <b style="font-size:18px; letter-spacing:.1em; color:var(--text)">@test.AccessCode</b>
+                — поділіться ним, щоб інші могли знайти тест (для режимів «За посиланням» і «Публічний»).
+            </p>
+            <div class="row">
+                <a class="btn" href="/tests/@test.Id/edit">Редагувати</a>
+                <a class="btn" href="/tests/@test.Id/analytics">Статистика</a>
+                <button class="btn danger" @onclick="Delete" disabled="@busy">Видалити</button>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    TestDetailsDto? test;
+    string? error;
+    bool busy;
+
+    bool LimitReached => test?.MaxAttempts is int max && test.AttemptsUsed >= max;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        test = null;
+        error = null;
+        try { test = await Api.GetAsync<TestDetailsDto>($"api/tests/{Id}"); }
+        catch (ApiException ex) { error = ex.Message; }
+    }
+
+    // Кожна дія — однаковий шаблон: заблокувати кнопки, викликати API, показати помилку.
+    async Task Run(Func<Task> action)
+    {
+        error = null;
+        busy = true;
+        try { await action(); }
+        catch (ApiException ex) { error = ex.Message; }
+        finally { busy = false; }
+    }
+
+    Task Start() => Run(async () =>
+    {
+        var attempt = await Api.PostAsync<AttemptDto>($"api/tests/{Id}/attempts");
+        Nav.NavigateTo($"/attempts/{attempt.Id}");
+    });
+
+    Task MakeDeck() => Run(async () =>
+    {
+        var deckId = await Api.PostAsync<Guid>($"api/tests/{Id}/deck");
+        Nav.NavigateTo($"/decks/{deckId}");
+    });
+
+    Task Copy() => Run(async () =>
+    {
+        var copyId = await Api.PostAsync<Guid>($"api/tests/{Id}/copy");
+        Nav.NavigateTo($"/tests/{copyId}/edit");
+    });
+
+    Task ToggleSave() => Run(async () =>
+    {
+        if (test!.IsSaved) await Api.DeleteAsync($"api/tests/{Id}/save");
+        else await Api.PostAsync($"api/tests/{Id}/save");
+        test.IsSaved = !test.IsSaved;
+    });
+
+    async Task Delete()
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", "Видалити тест разом із результатами? Цю дію не можна скасувати.")) return;
+        await Run(async () =>
+        {
+            await Api.DeleteAsync($"api/tests/{Id}");
+            Nav.NavigateTo("/library");
+        });
+    }
+}

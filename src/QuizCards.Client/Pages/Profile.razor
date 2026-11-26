@@ -1,0 +1,109 @@
+@page "/profile"
+@inject ApiClient Api
+@inject AuthService Auth
+@inject NavigationManager Nav
+
+<PageTitle>Профіль — QuizCards</PageTitle>
+
+<h1>Профіль</h1>
+<ErrorAlert Message="@error" />
+
+@if (profile is null)
+{
+    if (error is null) { <Loading /> }
+}
+else
+{
+    <div class="box">
+        <div class="row" style="margin-bottom:14px">
+            @if (!string.IsNullOrEmpty(profile.AvatarUrl))
+            {
+                <img class="avatar" src="@profile.AvatarUrl" alt="" />
+            }
+            else
+            {
+                <div class="avatar"></div>
+            }
+            <div>
+                <b>@profile.DisplayName</b><br />
+                <span class="muted">@profile.Email</span>
+            </div>
+        </div>
+
+        @if (saved) { <div class="alert ok">Збережено.</div> }
+
+        <div class="field">
+            <label for="name">Ім'я</label>
+            <input id="name" type="text" @bind="profile.DisplayName" />
+        </div>
+        <div class="field">
+            <label>Аватар</label>
+            <ImagePicker @bind-Url="profile.AvatarUrl" />
+        </div>
+        <div class="row">
+            <button class="btn primary" @onclick="Save" disabled="@busy">Зберегти</button>
+            <button class="btn danger" @onclick="Logout">Вийти з акаунта</button>
+        </div>
+    </div>
+
+    <h2>Історія проходжень</h2>
+    @if (history is { Count: 0 })
+    {
+        <p class="muted">Ви ще не проходили тестів.</p>
+    }
+    else if (history != null)
+    {
+        <div class="box">
+            <table>
+                <tr><th>Тест</th><th>Бали</th><th>%</th><th>Дата</th></tr>
+                @foreach (var a in history)
+                {
+                    <tr>
+                        <td><a href="/results/@a.AttemptId">@a.TestTitle</a></td>
+                        <td>@a.Score.ToString("0.##") / @a.MaxScore.ToString("0.##")</td>
+                        <td>@a.Percent %</td>
+                        <td class="muted">@a.FinishedAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                    </tr>
+                }
+            </table>
+        </div>
+    }
+}
+
+@code {
+    ProfileDto? profile;
+    List<AttemptHistoryDto>? history;
+    string? error;
+    bool busy, saved;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            profile = await Api.GetAsync<ProfileDto>("api/auth/me");
+            history = await Api.GetAsync<List<AttemptHistoryDto>>("api/attempts/mine");
+        }
+        catch (ApiException ex) { error = ex.Message; }
+    }
+
+    async Task Save()
+    {
+        error = null;
+        saved = false;
+        busy = true;
+        try
+        {
+            await Api.PutAsync("api/auth/me", profile!);
+            await Auth.UpdateProfileAsync(profile!.DisplayName.Trim(), profile.AvatarUrl);
+            saved = true;
+        }
+        catch (ApiException ex) { error = ex.Message; }
+        finally { busy = false; }
+    }
+
+    async Task Logout()
+    {
+        await Auth.LogoutAsync();
+        Nav.NavigateTo("/login");
+    }
+}

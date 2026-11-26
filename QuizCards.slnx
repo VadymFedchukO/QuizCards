@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/QuizCards.Client/QuizCards.Client.csproj" />
+    <Project Path="src/QuizCards.Server/QuizCards.Server.csproj" />
+    <Project Path="src/QuizCards.Shared/QuizCards.Shared.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/QuizCards.Tests/QuizCards.Tests.csproj" />
+  </Folder>
+</Solution>

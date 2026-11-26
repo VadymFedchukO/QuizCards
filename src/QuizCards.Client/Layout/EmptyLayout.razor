@@ -1,0 +1,34 @@
+@inherits LayoutComponentBase
+
+@* Каркас сторінок входу, реєстрації і підтвердження:
+   ліворуч — блакитна панель з ілюстрацією, праворуч — форма. *@
+<div class="auth-page">
+    <div class="auth-card">
+        <aside class="auth-promo">
+            <div class="auth-promo-logo">Quiz<span>Cards</span></div>
+
+            @* Ілюстрація: стос карток із питанням *@
+            <div class="promo-cards" aria-hidden="true">
+                <div class="promo-card back-1"></div>
+                <div class="promo-card back-2"></div>
+                <div class="promo-card front">
+                    <div class="promo-q-number">Питання 3 / 10</div>
+                    <div class="promo-q-text">Столиця Австралії?</div>
+                    <div class="row">
+                        <span class="promo-chip right">Канберра</span>
+                        <span class="promo-chip">Сідней</span>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <h2 class="promo-title">Вчіться короткими сесіями</h2>
+                <p class="promo-text">Тести, флеш-картки і повторення з інтервалами — щоб запам'ятати надовго.</p>
+            </div>
+        </aside>
+
+        <section class="auth-form">
+            @Body
+        </section>
+    </div>
+</div>

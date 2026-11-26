@@ -1,0 +1,344 @@
+namespace QuizCards.Shared;
+
+// Об'єкти передачі даних (DTO) між клієнтом і сервером.
+// Використовуються в обох проєктах, тому описані один раз.
+
+/// <summary>Повідомлення про помилку від сервера. Code — для особливих випадків (наприклад, «email_not_confirmed»).</summary>
+public record ApiError(string Message, string? Code = null);
+
+// ---------- Вхід і профіль ----------
+
+public class RegisterRequest
+{
+    public string DisplayName { get; set; } = "";
+    public string Email { get; set; } = "";
+    public string Password { get; set; } = "";
+}
+
+public class LoginRequest
+{
+    public string Email { get; set; } = "";
+    public string Password { get; set; } = "";
+}
+
+public record RefreshRequest(string RefreshToken);
+
+/// <summary>Відповідь на реєстрацію: або одразу сеанс, або потрібно ввести код із листа.</summary>
+public record RegisterResponse(bool NeedsConfirmation, AuthResponse? Session);
+
+public record VerifyCodeRequest(string Email, string Code);
+
+public record ResendCodeRequest(string Email);
+
+/// <summary>Новий пароль за кодом із листа «Забули пароль?».</summary>
+public record ResetPasswordRequest(string Email, string Code, string NewPassword);
+
+/// <summary>Після входу через Google: токен доступу передається в заголовку, тут — решта сеансу.</summary>
+public record OAuthSessionRequest(string RefreshToken, int ExpiresIn);
+
+public record AuthResponse(
+    string AccessToken,
+    string RefreshToken,
+    DateTimeOffset ExpiresAt,
+    Guid UserId,
+    string Email,
+    string DisplayName,
+    string? AvatarUrl = null);
+
+public class ProfileDto
+{
+    public string DisplayName { get; set; } = "";
+    public string Email { get; set; } = "";
+    public string? AvatarUrl { get; set; }
+}
+
+public record UploadResult(string Url);
+
+// ---------- Тести: редагування ----------
+
+public class TestEditDto
+{
+    public Guid? Id { get; set; }
+    public string Title { get; set; } = "";
+    public string? Description { get; set; }
+    public string? Topic { get; set; }
+    public string? CoverUrl { get; set; }
+    public Visibility Visibility { get; set; } = Visibility.Private;
+    public int? TimeLimitMinutes { get; set; }
+    public int? MaxAttempts { get; set; }
+    public bool ShuffleQuestions { get; set; }
+    public bool ShuffleOptions { get; set; }
+    public bool ShowAnswers { get; set; } = true;
+    public List<QuestionEditDto> Questions { get; set; } = new();
+}
+
+public class QuestionEditDto
+{
+    public Guid? Id { get; set; }
+    public QuestionType Type { get; set; } = QuestionType.Single;
+    public string Text { get; set; } = "";
+    public string? ImageUrl { get; set; }
+    public decimal Points { get; set; } = 1;
+
+    /// <summary>Для короткої відповіді: враховувати великі/малі літери.</summary>
+    public bool CaseSensitive { get; set; }
+
+    /// <summary>Для кількох відповідей і послідовності: нараховувати частину балу.</summary>
+    public bool PartialCredit { get; set; } = true;
+
+    /// <summary>
+    /// Варіанти. Значення залежить від типу:
+    /// Single/Multiple/TrueFalse — варіанти з позначкою IsCorrect;
+    /// ShortText — допустимі правильні відповіді;
+    /// Matching — пара Text (ліворуч) і MatchText (праворуч);
+    /// Ordering — елементи у правильному порядку;
+    /// FillBlanks — правильна відповідь для кожного пропуску «___» по порядку
+    /// (кілька варіантів можна розділити крапкою з комою).
+    /// </summary>
+    public List<OptionEditDto> Options { get; set; } = new();
+}
+
+public class OptionEditDto
+{
+    public Guid? Id { get; set; }
+    public string Text { get; set; } = "";
+    public bool IsCorrect { get; set; }
+    public string? MatchText { get; set; }
+}
+
+// ---------- Тести: перегляд ----------
+
+public class TestSummaryDto
+{
+    public Guid Id { get; set; }
+    public string Title { get; set; } = "";
+    public string? Description { get; set; }
+    public string? Topic { get; set; }
+    public string? CoverUrl { get; set; }
+    public string AuthorName { get; set; } = "";
+    public int QuestionCount { get; set; }
+    public Visibility Visibility { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public bool IsMine { get; set; }
+    public bool IsSaved { get; set; }
+}
+
+public class TestDetailsDto : TestSummaryDto
+{
+    public string AccessCode { get; set; } = "";
+    public int? TimeLimitMinutes { get; set; }
+    public int? MaxAttempts { get; set; }
+    public int AttemptsUsed { get; set; }
+    public Guid? InProgressAttemptId { get; set; }
+    public Guid? DeckId { get; set; }
+}
+
+// ---------- Проходження тесту ----------
+
+public class AnswerDto
+{
+    public List<Guid> SelectedOptionIds { get; set; } = new();
+    public string? Text { get; set; }
+    public List<string> Blanks { get; set; } = new();
+    public List<Guid> Order { get; set; } = new();
+    public Dictionary<Guid, string> Matches { get; set; } = new();
+}
+
+public class PlayOptionDto
+{
+    public Guid Id { get; set; }
+    public string Text { get; set; } = "";
+}
+
+public class PlayQuestionDto
+{
+    public Guid Id { get; set; }
+    public QuestionType Type { get; set; }
+    public string Text { get; set; } = "";
+    public string? ImageUrl { get; set; }
+    public decimal Points { get; set; }
+    public List<PlayOptionDto> Options { get; set; } = new();
+
+    /// <summary>Для відповідності: перемішаний правий стовпець.</summary>
+    public List<string> MatchChoices { get; set; } = new();
+
+    /// <summary>Для пропусків: скільки полів показати.</summary>
+    public int BlankCount { get; set; }
+}
+
+public class AttemptDto
+{
+    public Guid Id { get; set; }
+    public Guid TestId { get; set; }
+    public string TestTitle { get; set; } = "";
+    public DateTimeOffset? Deadline { get; set; }
+    public List<PlayQuestionDto> Questions { get; set; } = new();
+    public Dictionary<Guid, AnswerDto> SavedAnswers { get; set; } = new();
+}
+
+public class ResultQuestionDto
+{
+    public int Number { get; set; }
+    public string Text { get; set; } = "";
+    public QuestionType Type { get; set; }
+    public decimal Points { get; set; }
+    public decimal PointsAwarded { get; set; }
+    public bool IsCorrect { get; set; }
+    public string YourAnswer { get; set; } = "";
+    public string? CorrectAnswer { get; set; }
+}
+
+public class ResultDto
+{
+    public Guid AttemptId { get; set; }
+    public Guid TestId { get; set; }
+    public string TestTitle { get; set; } = "";
+    public AttemptStatus Status { get; set; }
+    public decimal Score { get; set; }
+    public decimal MaxScore { get; set; }
+    public int Percent { get; set; }
+    public DateTimeOffset StartedAt { get; set; }
+    public DateTimeOffset? FinishedAt { get; set; }
+    public bool AnswersShown { get; set; }
+    public List<ResultQuestionDto> Questions { get; set; } = new();
+}
+
+public class AttemptHistoryDto
+{
+    public Guid AttemptId { get; set; }
+    public Guid TestId { get; set; }
+    public string TestTitle { get; set; } = "";
+    public decimal Score { get; set; }
+    public decimal MaxScore { get; set; }
+    public int Percent { get; set; }
+    public DateTimeOffset? FinishedAt { get; set; }
+}
+
+// ---------- Аналітика ----------
+
+public class AnalyticsAttemptDto
+{
+    public string UserName { get; set; } = "";
+    public decimal Score { get; set; }
+    public decimal MaxScore { get; set; }
+    public int Percent { get; set; }
+    public DateTimeOffset? FinishedAt { get; set; }
+}
+
+public class AnalyticsQuestionDto
+{
+    public int Number { get; set; }
+    public string Text { get; set; } = "";
+    public int AnswersCount { get; set; }
+    public int CorrectPercent { get; set; }
+    public bool IsHard { get; set; }
+}
+
+public class AnalyticsDto
+{
+    public Guid TestId { get; set; }
+    public string Title { get; set; } = "";
+    public int AttemptCount { get; set; }
+    public int AveragePercent { get; set; }
+
+    /// <summary>Кількість спроб у діапазонах 0–19 %, 20–39 %, …, 80–100 %.</summary>
+    public int[] Distribution { get; set; } = new int[5];
+    public List<AnalyticsAttemptDto> Attempts { get; set; } = new();
+    public List<AnalyticsQuestionDto> Questions { get; set; } = new();
+}
+
+// ---------- Набори карток ----------
+
+public class CardEditDto
+{
+    public Guid? Id { get; set; }
+    public string Front { get; set; } = "";
+    public string Back { get; set; } = "";
+    public string? ImageUrl { get; set; }
+}
+
+public class DeckEditDto
+{
+    public Guid? Id { get; set; }
+    public string Title { get; set; } = "";
+    public string? Description { get; set; }
+    public Visibility Visibility { get; set; } = Visibility.Private;
+    public List<CardEditDto> Cards { get; set; } = new();
+}
+
+public class DeckSummaryDto
+{
+    public Guid Id { get; set; }
+    public string Title { get; set; } = "";
+    public string? Description { get; set; }
+    public string AuthorName { get; set; } = "";
+    public int CardCount { get; set; }
+    public Visibility Visibility { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public bool IsMine { get; set; }
+    public bool IsSaved { get; set; }
+}
+
+public class CardDto
+{
+    public Guid Id { get; set; }
+    public string Front { get; set; } = "";
+    public string Back { get; set; } = "";
+    public string? ImageUrl { get; set; }
+}
+
+public class DeckDetailsDto : DeckSummaryDto
+{
+    public Guid? SourceTestId { get; set; }
+    public List<CardDto> Cards { get; set; } = new();
+
+    // Прогрес поточного користувача
+    public int NewCount { get; set; }
+    public int LearningCount { get; set; }
+    public int LearnedCount { get; set; }
+    public int DueCount { get; set; }
+}
+
+public class StudyCardDto : CardDto
+{
+    public bool IsNew { get; set; }
+    public int Repetitions { get; set; }
+    public double EaseFactor { get; set; } = Sm2.StartEase;
+    public int IntervalDays { get; set; }
+}
+
+public record ReviewRequest(int Quality);
+
+public record ReviewResultDto(int IntervalDays, DateTimeOffset DueAt);
+
+// ---------- Головна та бібліотека ----------
+
+public class HomeDto
+{
+    public string DisplayName { get; set; } = "";
+    public int DueCards { get; set; }
+
+    // Загальна статистика платформи
+    public int PublicTests { get; set; }
+    public int PublicDecks { get; set; }
+    public int PublicCards { get; set; }
+    public int OnlineUsers { get; set; }
+
+    public List<TestSummaryDto> RecentTests { get; set; } = new();
+    public List<DeckSummaryDto> RecentDecks { get; set; } = new();
+    public List<AttemptHistoryDto> RecentAttempts { get; set; } = new();
+}
+
+public class LibraryDto
+{
+    public List<TestSummaryDto> MyTests { get; set; } = new();
+    public List<TestSummaryDto> SavedTests { get; set; } = new();
+    public List<DeckSummaryDto> MyDecks { get; set; } = new();
+    public List<DeckSummaryDto> SavedDecks { get; set; } = new();
+}
+
+public class SearchResultDto
+{
+    public List<TestSummaryDto> Tests { get; set; } = new();
+    public List<DeckSummaryDto> Decks { get; set; } = new();
+}

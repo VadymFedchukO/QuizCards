@@ -1,0 +1,38 @@
+@* Червоне повідомлення про помилку з хрестиком для закриття. Нічого не показує, якщо Message порожнє.
+   З @bind-Message закриття очищає змінну на сторінці (тоді та сама помилка зможе з'явитися знову).
+   Без прив'язки повідомлення просто ховається, доки не прийде інший текст. *@
+@if (!string.IsNullOrEmpty(Message) && !dismissed)
+{
+    <div class="alert error alert-dismissible" role="alert">
+        <span>@Message</span>
+        <button type="button" class="alert-close" aria-label="Закрити" title="Закрити" @onclick="Close">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+                <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+        </button>
+    </div>
+}
+
+@code {
+    [Parameter] public string? Message { get; set; }
+    [Parameter] public EventCallback<string?> MessageChanged { get; set; }
+
+    bool dismissed;
+    string? shown;
+
+    protected override void OnParametersSet()
+    {
+        // Новий текст помилки — показуємо знову, навіть якщо попередню закрили.
+        if (Message != shown)
+        {
+            shown = Message;
+            dismissed = false;
+        }
+    }
+
+    async Task Close()
+    {
+        dismissed = true;
+        if (MessageChanged.HasDelegate) await MessageChanged.InvokeAsync(null);
+    }
+}

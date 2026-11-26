@@ -1,0 +1,111 @@
+@page "/decks/new"
+@page "/decks/{Id:guid}/edit"
+@inject ApiClient Api
+@inject NavigationManager Nav
+
+<PageTitle>@(Id is null ? "Новий набір" : "Редагування набору") — QuizCards</PageTitle>
+
+<h1>@(Id is null ? "Новий набір карток" : "Редагування набору")</h1>
+
+@if (deck is null)
+{
+    <ErrorAlert Message="@error" />
+    if (error is null) { <Loading /> }
+}
+else
+{
+    <div class="box">
+        <div class="field">
+            <label>Назва *</label>
+            <input type="text" @bind="deck.Title" />
+        </div>
+        <div class="field">
+            <label>Опис</label>
+            <textarea @bind="deck.Description"></textarea>
+        </div>
+        <div class="field" style="max-width:300px">
+            <label>Хто бачить набір</label>
+            <select @bind="deck.Visibility">
+                @foreach (var v in Enum.GetValues<Visibility>())
+                {
+                    <option value="@v">@Names.Of(v)</option>
+                }
+            </select>
+        </div>
+    </div>
+
+    @for (int i = 0; i < deck.Cards.Count; i++)
+    {
+        var c = deck.Cards[i];
+        int index = i;
+        <div class="box question-box" @key="c">
+            <div class="row between" style="margin-bottom:10px">
+                <h3>Картка @(index + 1)</h3>
+                <button type="button" class="btn small danger" @onclick="() => deck.Cards.RemoveAt(index)">Видалити</button>
+            </div>
+            <div class="fields-2">
+                <div class="field">
+                    <label>Лицьова сторона (питання) *</label>
+                    <textarea @bind="c.Front"></textarea>
+                </div>
+                <div class="field">
+                    <label>Зворотна сторона (відповідь) *</label>
+                    <textarea @bind="c.Back"></textarea>
+                </div>
+            </div>
+            <ImagePicker @bind-Url="c.ImageUrl" />
+        </div>
+    }
+
+    <button type="button" class="btn" @onclick="() => deck.Cards.Add(new CardEditDto())">+ Додати картку</button>
+
+    <div class="box row" style="margin-top:16px; position:sticky; bottom:0">
+        <button class="btn primary" @onclick="Save" disabled="@busy">Зберегти набір</button>
+        <a class="btn" href="@(Id is null ? "/library" : $"/decks/{Id}")">Скасувати</a>
+        <ErrorAlert @bind-Message="error" />
+    </div>
+}
+
+@code {
+    [Parameter] public Guid? Id { get; set; }
+
+    DeckEditDto? deck;
+    string? error;
+    bool busy;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        error = null;
+        if (Id is null)
+        {
+            deck = new DeckEditDto { Cards = [new CardEditDto(), new CardEditDto()] };
+            return;
+        }
+        try { deck = await Api.GetAsync<DeckEditDto>($"api/decks/{Id}/edit"); }
+        catch (ApiException ex) { error = ex.Message; }
+    }
+
+    async Task Save()
+    {
+        error = null;
+        // Повністю порожні картки не надсилаємо.
+        deck!.Cards.RemoveAll(c => string.IsNullOrWhiteSpace(c.Front) && string.IsNullOrWhiteSpace(c.Back) && c.ImageUrl is null);
+
+        busy = true;
+        try
+        {
+            if (Id is null)
+            {
+                var newId = await Api.PostAsync<Guid>("api/decks", deck);
+                Nav.NavigateTo($"/decks/{newId}");
+            }
+            else
+            {
+                await Api.PutAsync($"api/decks/{Id}", deck);
+                Nav.NavigateTo($"/decks/{Id}");
+            }
+        }
+        catch (ApiException ex) { error = ex.Message; }
+        finally { busy = false; }
+    }
+}

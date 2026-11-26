@@ -1,0 +1,104 @@
+@page "/decks/{Id:guid}"
+@inject ApiClient Api
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>@(deck?.Title ?? "Набір карток") — QuizCards</PageTitle>
+
+<ErrorAlert Message="@error" />
+
+@if (deck is null)
+{
+    if (error is null) { <Loading /> }
+}
+else
+{
+    <div class="box">
+        <h1>@deck.Title</h1>
+        @if (!string.IsNullOrEmpty(deck.Description)) { <p>@deck.Description</p> }
+        <div class="row muted" style="margin-bottom:14px">
+            <span>Автор: @deck.AuthorName</span>
+            <span>· @deck.CardCount карток</span>
+            <span class="badge">@Names.Of(deck.Visibility)</span>
+            @if (deck.SourceTestId is Guid testId) { <a href="/tests/@testId">· створено з тесту</a> }
+        </div>
+
+        <div class="stats" style="margin-bottom:16px">
+            <div class="stat"><b>@deck.DueCount</b><span class="muted">до повторення зараз</span></div>
+            <div class="stat"><b>@deck.NewCount</b><span class="muted">нових</span></div>
+            <div class="stat"><b>@deck.LearningCount</b><span class="muted">вивчаються</span></div>
+            <div class="stat"><b>@deck.LearnedCount</b><span class="muted">вивчено</span></div>
+        </div>
+
+        <div class="row">
+            <a class="btn primary" href="/decks/@deck.Id/study">Вчити</a>
+            @if (deck.IsMine)
+            {
+                <a class="btn" href="/decks/@deck.Id/edit">Редагувати</a>
+                <button class="btn danger" @onclick="Delete" disabled="@busy">Видалити</button>
+            }
+            else
+            {
+                <button class="btn" @onclick="ToggleSave" disabled="@busy">@(deck.IsSaved ? "Прибрати зі збережених" : "Зберегти")</button>
+            }
+        </div>
+    </div>
+
+    <h2>Картки</h2>
+    <div class="box">
+        <table>
+            <tr><th>Питання</th><th>Відповідь</th></tr>
+            @foreach (var c in deck.Cards)
+            {
+                <tr>
+                    <td>
+                        @c.Front
+                        @if (!string.IsNullOrEmpty(c.ImageUrl)) { <img class="thumb" src="@c.ImageUrl" alt="" /> }
+                    </td>
+                    <td>@c.Back</td>
+                </tr>
+            }
+        </table>
+    </div>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    DeckDetailsDto? deck;
+    string? error;
+    bool busy;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        deck = null;
+        error = null;
+        try { deck = await Api.GetAsync<DeckDetailsDto>($"api/decks/{Id}"); }
+        catch (ApiException ex) { error = ex.Message; }
+    }
+
+    async Task ToggleSave()
+    {
+        busy = true;
+        try
+        {
+            if (deck!.IsSaved) await Api.DeleteAsync($"api/decks/{Id}/save");
+            else await Api.PostAsync($"api/decks/{Id}/save");
+            deck.IsSaved = !deck.IsSaved;
+        }
+        catch (ApiException ex) { error = ex.Message; }
+        finally { busy = false; }
+    }
+
+    async Task Delete()
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", "Видалити набір разом із прогресом вивчення?")) return;
+        busy = true;
+        try
+        {
+            await Api.DeleteAsync($"api/decks/{Id}");
+            Nav.NavigateTo("/library");
+        }
+        catch (ApiException ex) { error = ex.Message; busy = false; }
+    }
+}

@@ -1,0 +1,323 @@
+@page "/attempts/{Id:guid}"
+@implements IDisposable
+@inject ApiClient Api
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>@(attempt?.TestTitle ?? "Проходження") — QuizCards</PageTitle>
+
+<ErrorAlert Message="@error" />
+
+@if (attempt is null)
+{
+    if (error is null) { <Loading /> }
+}
+else
+{
+    var q = attempt.Questions[current];
+    var a = answers[q.Id];
+
+    <div class="row between">
+        <h1>@attempt.TestTitle</h1>
+        @if (attempt.Deadline != null)
+        {
+            <span class="timer @(Remaining.TotalSeconds < 60 ? "low" : "")">⏱ @Remaining.ToString(@"mm\:ss")</span>
+        }
+    </div>
+
+    <div class="progress"><div style="width:@((current + 1) * 100 / attempt.Questions.Count)%"></div></div>
+
+    <div class="box">
+        <div class="row between muted" style="margin-bottom:8px">
+            <span>Запитання @(current + 1) з @attempt.Questions.Count · @Names.Of(q.Type)</span>
+            <span>@q.Points.ToString("0.##") б.</span>
+        </div>
+
+        @if (q.Type != QuestionType.FillBlanks)
+        {
+            <h2 style="margin-top:0">@q.Text</h2>
+        }
+        @if (!string.IsNullOrEmpty(q.ImageUrl))
+        {
+            <img src="@q.ImageUrl" alt="" style="max-height:260px; border-radius:8px; margin-bottom:12px" />
+        }
+
+        @switch (q.Type)
+        {
+            case QuestionType.Single:
+            case QuestionType.TrueFalse:
+                @foreach (var o in q.Options)
+                {
+                    bool on = a.SelectedOptionIds.Contains(o.Id);
+                    <label class="choice @(on ? "selected" : "")">
+                        <input type="radio" name="q-@q.Id" checked="@on" @onchange="() => SelectOne(a, o.Id)" /> @o.Text
+                    </label>
+                }
+                break;
+
+            case QuestionType.Multiple:
+                <p class="muted">Можна обрати кілька варіантів.</p>
+                @foreach (var o in q.Options)
+                {
+                    bool on = a.SelectedOptionIds.Contains(o.Id);
+                    <label class="choice @(on ? "selected" : "")">
+                        <input type="checkbox" checked="@on" @onchange="() => Toggle(a, o.Id)" /> @o.Text
+                    </label>
+                }
+                break;
+
+            case QuestionType.ShortText:
+                <input type="text" placeholder="Ваша відповідь" value="@a.Text"
+                       @oninput="e => { a.Text = (string?)e.Value; Touch(); }" />
+                break;
+
+            case QuestionType.Matching:
+                <table>
+                    @foreach (var o in q.Options)
+                    {
+                        <tr>
+                            <td style="width:45%">@o.Text</td>
+                            <td>
+                                <select value="@(a.Matches.GetValueOrDefault(o.Id) ?? "")" @onchange="e => SetMatch(a, o.Id, (string?)e.Value)">
+                                    <option value="">— оберіть —</option>
+                                    @foreach (var choice in q.MatchChoices)
+                                    {
+                                        <option value="@choice">@choice</option>
+                                    }
+                                </select>
+                            </td>
+                        </tr>
+                    }
+                </table>
+                break;
+
+            case QuestionType.Ordering:
+                <p class="muted">Розташуйте елементи у правильному порядку кнопками ↑ ↓.</p>
+                @for (int i = 0; i < a.Order.Count; i++)
+                {
+                    int index = i;
+                    var item = q.Options.First(o => o.Id == a.Order[index]);
+                    <div class="choice" @key="item.Id">
+                        <b style="width:22px">@(index + 1).</b>
+                        <span style="flex:1">@item.Text</span>
+                        <button type="button" class="btn small" disabled="@(index == 0)" @onclick="() => MoveItem(a, index, -1)">↑</button>
+                        <button type="button" class="btn small" disabled="@(index == a.Order.Count - 1)" @onclick="() => MoveItem(a, index, 1)">↓</button>
+                    </div>
+                }
+                break;
+
+            case QuestionType.FillBlanks:
+                var parts = QuestionRules.SplitByBlanks(q.Text);
+                <p style="font-size:18px; line-height:2.2">
+                    @for (int i = 0; i < parts.Length; i++)
+                    {
+                        int blank = i;
+                        @parts[i]
+                        @if (blank < q.BlankCount)
+                        {
+                            <input type="text" class="blank-input" value="@a.Blanks[blank]"
+                                   @oninput="e => { a.Blanks[blank] = (string?)e.Value ?? string.Empty; Touch(); }" />
+                        }
+                    }
+                </p>
+                break;
+        }
+    </div>
+
+    <div class="row between">
+        <button class="btn" disabled="@(current == 0 || busy)" @onclick="() => GoTo(current - 1)">← Назад</button>
+        @if (current < attempt.Questions.Count - 1)
+        {
+            <button class="btn primary" disabled="@busy" @onclick="() => GoTo(current + 1)">Далі →</button>
+        }
+        else
+        {
+            <button class="btn primary" disabled="@busy" @onclick="AskFinish">Завершити тест</button>
+        }
+    </div>
+
+    @* Швидкий перехід між запитаннями; сині — ті, на які вже є відповідь. *@
+    <div class="q-nav">
+        @for (int i = 0; i < attempt.Questions.Count; i++)
+        {
+            int index = i;
+            var question = attempt.Questions[i];
+            <button class="@(IsAnswered(question) ? "answered" : "") @(index == current ? "current" : "")"
+                    disabled="@busy" @onclick="() => GoTo(index)">@(index + 1)</button>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    AttemptDto? attempt;
+    readonly Dictionary<Guid, AnswerDto> answers = new();
+    readonly HashSet<Guid> touched = new();
+    int current;
+    bool dirty, busy, finishing;
+    string? error;
+    Timer? timer;
+
+    TimeSpan Remaining
+    {
+        get
+        {
+            var left = attempt?.Deadline - DateTimeOffset.UtcNow ?? TimeSpan.Zero;
+            return left < TimeSpan.Zero ? TimeSpan.Zero : left;
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            attempt = await Api.GetAsync<AttemptDto>($"api/attempts/{Id}");
+        }
+        catch (ApiException ex) when (ex.Status == System.Net.HttpStatusCode.Conflict)
+        {
+            Nav.NavigateTo($"/results/{Id}", replace: true); // спробу вже завершено
+            return;
+        }
+        catch (ApiException ex)
+        {
+            error = ex.Message;
+            return;
+        }
+
+        // Готуємо відповідь для кожного запитання: збережену або порожню.
+        foreach (var q in attempt.Questions)
+        {
+            var a = attempt.SavedAnswers.GetValueOrDefault(q.Id) ?? new AnswerDto();
+            if (q.Type == QuestionType.Ordering && a.Order.Count != q.Options.Count)
+                a.Order = q.Options.Select(o => o.Id).ToList();
+            while (a.Blanks.Count < q.BlankCount) a.Blanks.Add("");
+            answers[q.Id] = a;
+        }
+
+        // Таймер: щосекунди оновлює відлік, після закінчення часу завершує тест.
+        if (attempt.Deadline != null)
+            timer = new Timer(_ => InvokeAsync(OnTick), null, 0, 1000);
+    }
+
+    async Task OnTick()
+    {
+        if (Remaining == TimeSpan.Zero && !finishing) await Finish();
+        else StateHasChanged();
+    }
+
+    /// <summary>Позначає, що відповідь на поточне запитання змінилась і її треба зберегти.</summary>
+    void Touch()
+    {
+        dirty = true;
+        touched.Add(attempt!.Questions[current].Id);
+    }
+
+    void SelectOne(AnswerDto a, Guid id)
+    {
+        a.SelectedOptionIds = [id];
+        Touch();
+    }
+
+    void Toggle(AnswerDto a, Guid id)
+    {
+        if (!a.SelectedOptionIds.Remove(id)) a.SelectedOptionIds.Add(id);
+        Touch();
+    }
+
+    void SetMatch(AnswerDto a, Guid left, string? right)
+    {
+        if (string.IsNullOrEmpty(right)) a.Matches.Remove(left);
+        else a.Matches[left] = right;
+        Touch();
+    }
+
+    void MoveItem(AnswerDto a, int index, int delta)
+    {
+        (a.Order[index], a.Order[index + delta]) = (a.Order[index + delta], a.Order[index]);
+        Touch();
+    }
+
+    bool IsAnswered(PlayQuestionDto q)
+    {
+        var a = answers[q.Id];
+        return q.Type switch
+        {
+            QuestionType.ShortText => !string.IsNullOrWhiteSpace(a.Text),
+            QuestionType.Matching => a.Matches.Count > 0,
+            QuestionType.FillBlanks => a.Blanks.Any(b => !string.IsNullOrWhiteSpace(b)),
+            QuestionType.Ordering => touched.Contains(q.Id) || attempt!.SavedAnswers.ContainsKey(q.Id),
+            _ => a.SelectedOptionIds.Count > 0
+        };
+    }
+
+    /// <summary>Зберігає відповідь на поточне запитання, якщо її змінили.</summary>
+    async Task<bool> SaveCurrent()
+    {
+        if (!dirty) return true;
+        var q = attempt!.Questions[current];
+        try
+        {
+            await Api.PutAsync($"api/attempts/{Id}/answers/{q.Id}", answers[q.Id]);
+            attempt.SavedAnswers[q.Id] = answers[q.Id];
+            dirty = false;
+            return true;
+        }
+        catch (ApiException ex) when (ex.Status == System.Net.HttpStatusCode.Conflict)
+        {
+            // Час вийшов або спробу завершено в іншій вкладці — показуємо результат.
+            timer?.Dispose();
+            Nav.NavigateTo($"/results/{Id}");
+            return false;
+        }
+        catch (ApiException ex)
+        {
+            error = ex.Message;
+            return false;
+        }
+    }
+
+    async Task GoTo(int index)
+    {
+        if (index == current) return;
+        busy = true;
+        error = null;
+        if (await SaveCurrent()) current = index;
+        busy = false;
+    }
+
+    async Task AskFinish()
+    {
+        int empty = attempt!.Questions.Count(q => !IsAnswered(q));
+        string text = empty > 0
+            ? $"Без відповіді залишилось запитань: {empty}. Завершити тест?"
+            : "Завершити тест і переглянути результат?";
+        if (await JS.InvokeAsync<bool>("confirm", text)) await Finish();
+    }
+
+    async Task Finish()
+    {
+        if (finishing) return;
+        finishing = true;
+        busy = true;
+        timer?.Dispose();
+        try
+        {
+            if (await SaveCurrent())
+            {
+                await Api.PostAsync<ResultDto>($"api/attempts/{Id}/finish");
+                Nav.NavigateTo($"/results/{Id}");
+                return;
+            }
+        }
+        catch (ApiException ex)
+        {
+            error = ex.Message;
+        }
+        // Не вдалося — даємо спробувати ще раз (наприклад, після відновлення зв'язку).
+        finishing = false;
+        busy = false;
+    }
+
+    public void Dispose() => timer?.Dispose();
+}

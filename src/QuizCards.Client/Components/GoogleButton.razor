@@ -1,0 +1,12 @@
+@inject NavigationManager Nav
+
+@* Вхід через Google. Сервер перенаправляє на Google (через Supabase),
+   а після входу браузер повертається на /auth/callback. *@
+<button type="button" class="btn full btn-google" @onclick="SignIn">
+    <Icon Name="google" /> Продовжити з Google
+</button>
+
+@code {
+    // forceLoad: це звичайний перехід браузера на сервер, а не сторінка Blazor.
+    void SignIn() => Nav.NavigateTo("/api/auth/google", forceLoad: true);
+}

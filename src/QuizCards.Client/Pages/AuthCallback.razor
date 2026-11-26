@@ -1,0 +1,59 @@
+@page "/auth/callback"
+@attribute [AllowAnonymous]
+@layout EmptyLayout
+@inject AuthService Auth
+@inject NavigationManager Nav
+
+<PageTitle>Вхід через Google — QuizCards</PageTitle>
+
+@* Сюди Supabase повертає користувача після входу через Google.
+   Токени приходять у частині адреси після «#»: #access_token=...&refresh_token=...&expires_in=... *@
+<h1>Вхід через Google</h1>
+
+@if (error is null)
+{
+    <Loading />
+}
+else
+{
+    <ErrorAlert Message="@error" />
+    <a class="btn primary full" href="/login">Повернутися до входу</a>
+}
+
+@code {
+    string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var uri = new Uri(Nav.Uri);
+        var values = Parse(uri.Fragment) ;
+        foreach (var (k, v) in Parse(uri.Query)) values.TryAdd(k, v);
+
+        if (values.TryGetValue("error_description", out var description) || values.ContainsKey("error"))
+        {
+            error = "Не вдалося увійти через Google: " + (description ?? values["error"]);
+            if (values.GetValueOrDefault("error_code") == "provider_disabled" || (description ?? "").Contains("not enabled"))
+                error = "Вхід через Google не увімкнено в налаштуваннях Supabase.";
+            return;
+        }
+
+        if (!values.TryGetValue("access_token", out var access) || !values.TryGetValue("refresh_token", out var refresh))
+        {
+            error = "Google не повернув дані для входу. Спробуйте ще раз.";
+            return;
+        }
+
+        int.TryParse(values.GetValueOrDefault("expires_in"), out int expiresIn);
+        var result = await Auth.CompleteOAuthAsync(access, refresh, expiresIn > 0 ? expiresIn : 3600);
+        if (result is null) Nav.NavigateTo("/", replace: true); // replace — щоб токени не лишилися в історії браузера
+        else error = result.Message;
+    }
+
+    static Dictionary<string, string> Parse(string part) =>
+        part.TrimStart('#', '?')
+            .Split('&', StringSplitOptions.RemoveEmptyEntries)
+            .Select(p => p.Split('=', 2))
+            .Where(p => p.Length == 2)
+            .DistinctBy(p => p[0])
+            .ToDictionary(p => p[0], p => Uri.UnescapeDataString(p[1].Replace('+', ' ')));
+}

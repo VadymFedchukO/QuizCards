@@ -1,0 +1,148 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject AuthService Auth
+@inject NavigationManager Nav
+@inject ApiClient Api
+
+@* Основний каркас: меню ліворуч, сторінка праворуч. *@
+<div class="layout">
+    <nav class="sidebar">
+        <a class="logo" href="/">Quiz<span>Cards</span></a>
+
+        <div class="create">
+            <button type="button" class="btn primary full create-btn" @onclick="ToggleCreate"
+                    aria-haspopup="menu" aria-expanded="@(createOpen ? "true" : "false")">
+                <span class="create-plus" aria-hidden="true">+</span> Створити
+            </button>
+
+            @if (createOpen)
+            {
+                @* Прозорий шар: клік поза меню закриває його *@
+                <div class="create-backdrop" @onclick="CloseCreate"></div>
+                <div class="create-menu" role="menu">
+                    <a role="menuitem" href="/tests/new" @onclick="CloseCreate">
+                        <b>Тест</b>
+                        <span class="muted">Питання з варіантами відповідей</span>
+                    </a>
+                    <a role="menuitem" href="/decks/new" @onclick="CloseCreate">
+                        <b>Набір карток</b>
+                        <span class="muted">Картки для запам'ятовування</span>
+                    </a>
+                </div>
+            }
+        </div>
+
+        @* Кнопка «Приєднатися»: вхід у тест за кодом *@
+        <div class="create join">
+            <button type="button" class="btn full create-btn join-btn" @onclick="ToggleJoin"
+                    aria-haspopup="dialog" aria-expanded="@(joinOpen ? "true" : "false")">
+                <Icon Name="join" /> Приєднатися
+            </button>
+
+            @if (joinOpen)
+            {
+                <div class="create-backdrop" @onclick="CloseJoin"></div>
+                <form class="create-menu join-menu" role="dialog" aria-label="Приєднатися за кодом" @onsubmit="JoinByCode">
+                    <label for="join-code">Код тесту</label>
+                    <input id="join-code" type="text" placeholder="Наприклад, K7Q2MX" maxlength="6"
+                           autocomplete="off" @bind="joinCode" />
+                    @if (joinError != null) { <span class="field-error">@joinError</span> }
+                    <button type="submit" class="btn primary full" disabled="@joinBusy">Увійти</button>
+                </form>
+            }
+        </div>
+
+        <NavLink class="nav" href="/" Match="NavLinkMatch.All">Головна</NavLink>
+        <NavLink class="nav" href="/library">Бібліотека</NavLink>
+        <NavLink class="nav" href="/profile">Профіль</NavLink>
+
+        <div class="spacer"></div>
+        <AuthorizeView>
+            <a class="user-card" href="/profile">
+                @{ var avatar = context.User.FindFirst(AuthService.AvatarClaim)?.Value; }
+                <span class="user-avatar">
+                    @if (!string.IsNullOrEmpty(avatar))
+                    {
+                        <img src="@avatar" alt="" />
+                    }
+                    else
+                    {
+                        <Icon Name="user" />
+                    }
+                </span>
+                <span class="user-text">
+                    <b>@context.User.Identity?.Name</b>
+                    <span class="muted">@context.User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value</span>
+                </span>
+            </a>
+        </AuthorizeView>
+        <a class="nav logout" href="" @onclick="Logout" @onclick:preventDefault>Вийти</a>
+    </nav>
+
+    <main class="content">
+        @Body
+    </main>
+</div>
+
+@code {
+    bool createOpen;
+
+    // Раз на хвилину повідомляємо серверу, що вкладка відкрита (для лічильника «онлайн»).
+    System.Threading.Timer? presenceTimer;
+
+    protected override void OnInitialized()
+    {
+        Nav.LocationChanged += OnLocationChanged;
+        presenceTimer = new System.Threading.Timer(_ => _ = PingPresence(), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+    }
+
+    async Task PingPresence()
+    {
+        try { await Api.PostAsync("api/presence"); }
+        catch { /* немає зв'язку чи сеанс закінчився — нічого страшного */ }
+    }
+
+    bool joinOpen, joinBusy;
+    string? joinCode, joinError;
+
+    void ToggleCreate() { createOpen = !createOpen; joinOpen = false; }
+    void CloseCreate() => createOpen = false;
+
+    void ToggleJoin() { joinOpen = !joinOpen; createOpen = false; joinError = null; }
+    void CloseJoin() => joinOpen = false;
+
+    async Task JoinByCode()
+    {
+        joinError = null;
+        if (string.IsNullOrWhiteSpace(joinCode)) { joinError = "Введіть код тесту."; return; }
+        joinBusy = true;
+        try
+        {
+            var id = await Api.GetAsync<Guid>("api/tests/code/" + Uri.EscapeDataString(joinCode.Trim()));
+            joinCode = null;
+            Nav.NavigateTo($"/tests/{id}");
+        }
+        catch (ApiException ex) { joinError = ex.Message; }
+        finally { joinBusy = false; }
+    }
+
+    void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        if (!createOpen && !joinOpen) return;
+        createOpen = false;
+        joinOpen = false;
+        InvokeAsync(StateHasChanged);
+    }
+
+    async Task Logout()
+    {
+        await Auth.LogoutAsync();
+        Nav.NavigateTo("/login");
+    }
+
+    public void Dispose()
+    {
+        Nav.LocationChanged -= OnLocationChanged;
+        presenceTimer?.Dispose();
+    }
+}

@@ -1,0 +1,283 @@
+@page "/"
+@inject ApiClient Api
+@inject NavigationManager Nav
+
+<PageTitle>Головна — QuizCards</PageTitle>
+
+@* Верхній рядок: пошук, фільтри та вхід у тест за кодом *@
+<div class="home-toolbar">
+    <div class="search-group">
+    <form class="searchbar" @onsubmit="SubmitSearch">
+        <input type="search" placeholder="Знайдіть тест або набір карток" aria-label="Пошук"
+               @bind="draftQuery" />
+        <button type="submit" class="searchbar-submit">
+            <Icon Name="search" />
+            <span>Пошук</span>
+        </button>
+    </form>
+
+    <div class="filter-wrap">
+        <button type="button" class="btn filter-btn @(ActiveFilters > 0 ? "on" : "")" @onclick="ToggleFilters"
+                title="Фільтри" aria-label="Фільтри"
+                aria-haspopup="dialog" aria-expanded="@(filtersOpen ? "true" : "false")">
+            <Icon Name="filter" />
+            @if (ActiveFilters > 0) { <span class="filter-count">@ActiveFilters</span> }
+        </button>
+
+        @if (filtersOpen)
+        {
+            <div class="popover-backdrop" @onclick="CloseFilters"></div>
+            <div class="filter-panel" role="dialog" aria-label="Фільтри пошуку">
+                <label>Тип</label>
+                <div class="segmented">
+                    <button type="button" class="@(draftKind == "all" ? "on" : "")" @onclick='() => draftKind = "all"'>Усе</button>
+                    <button type="button" class="@(draftKind == "tests" ? "on" : "")" @onclick='() => draftKind = "tests"'>Тести</button>
+                    <button type="button" class="@(draftKind == "decks" ? "on" : "")" @onclick='() => draftKind = "decks"'>Картки</button>
+                </div>
+
+                <div class="field">
+                    <label for="f-topic">Тема</label>
+                    <input id="f-topic" type="text" placeholder="Наприклад, Історія" @bind="draftTopic" />
+                </div>
+
+                <div class="field">
+                    <label for="f-min">Не менше запитань / карток</label>
+                    <input id="f-min" type="number" min="0" @bind="draftMin" />
+                </div>
+
+                <div class="field">
+                    <label for="f-sort">Сортування</label>
+                    <select id="f-sort" @bind="draftSort">
+                        <option value="new">Спершу нові</option>
+                        <option value="old">Спершу старі</option>
+                    </select>
+                </div>
+
+                <div class="row between">
+                    <button type="button" class="btn" @onclick="ResetFilters">Скинути</button>
+                    <button type="button" class="btn primary" @onclick="SubmitSearch">Застосувати</button>
+                </div>
+            </div>
+        }
+    </div>
+
+    </div>
+
+    <form class="code-join" @onsubmit="JoinByCode">
+        <input type="text" placeholder="Код тесту" maxlength="6" aria-label="Код тесту" @bind="code" />
+        <button class="btn primary" type="submit">Увійти</button>
+    </form>
+</div>
+
+<ErrorAlert @bind-Message="codeError" />
+
+@if (IsSearching)
+{
+    <div class="row between search-head">
+        <h1>Результати пошуку</h1>
+        <a class="btn" href="/">Скинути пошук</a>
+    </div>
+
+    <ErrorAlert Message="@searchError" />
+
+    @if (result is null)
+    {
+        if (searchError is null) { <Loading /> }
+    }
+    else
+    {
+        @if (result.Tests.Count == 0 && result.Decks.Count == 0)
+        {
+            <p class="muted">Нічого не знайдено. Спробуйте інший запит або послабте фільтри.</p>
+        }
+        @if (result.Tests.Count > 0)
+        {
+            <h2>Тести (@result.Tests.Count)</h2>
+            <div class="grid">@foreach (var t in result.Tests) { <TestCard Test="t" /> }</div>
+        }
+        @if (result.Decks.Count > 0)
+        {
+            <h2>Набори карток (@result.Decks.Count)</h2>
+            <div class="grid">@foreach (var d in result.Decks) { <DeckCard Deck="d" /> }</div>
+        }
+    }
+}
+else
+{
+    <ErrorAlert Message="@error" />
+
+    @if (home is null)
+    {
+        if (error is null) { <Loading /> }
+    }
+    else
+    {
+        <h1>Вітаємо, @home.DisplayName!</h1>
+
+        @* Загальна статистика платформи (особиста буде в профілі) *@
+        <div class="stats stats-center">
+            <div class="stat">
+                <span class="stat-bg"><Icon Name="notepad" /></span>
+                <b>@home.PublicTests</b>
+                <span class="muted">@Plural(home.PublicTests, "публічний тест", "публічні тести", "публічних тестів")</span>
+            </div>
+            <div class="stat">
+                <span class="stat-bg"><Icon Name="cards" /></span>
+                <b>@home.PublicCards</b>
+                <span class="muted">@Plural(home.PublicCards, "флешкартка", "флешкартки", "флешкарток")
+                    у @home.PublicDecks @Plural(home.PublicDecks, "наборі", "наборах", "наборах")</span>
+            </div>
+            <div class="stat">
+                <span class="stat-bg"><Icon Name="users" /></span>
+                <b><span class="online-dot" aria-hidden="true"></span>@home.OnlineUsers</b>
+                <span class="muted">@Plural(home.OnlineUsers, "користувач онлайн", "користувачі онлайн", "користувачів онлайн")</span>
+            </div>
+        </div>
+
+        <h2>Нещодавні тести</h2>
+        @if (home.RecentTests.Count == 0)
+        {
+            <p class="muted">Ще немає тестів. <a href="/tests/new">Створіть перший</a> або скористайтеся пошуком угорі.</p>
+        }
+        else
+        {
+            <div class="grid">
+                @foreach (var t in home.RecentTests) { <TestCard Test="t" /> }
+            </div>
+        }
+
+        <h2>Нещодавні набори карток</h2>
+        @if (home.RecentDecks.Count == 0)
+        {
+            <p class="muted">Ще немає наборів. <a href="/decks/new">Створіть перший</a>.</p>
+        }
+        else
+        {
+            <div class="grid">
+                @foreach (var d in home.RecentDecks) { <DeckCard Deck="d" /> }
+            </div>
+        }
+
+        @if (home.RecentAttempts.Count > 0)
+        {
+            <h2>Останні результати</h2>
+            <div class="box">
+                <table>
+                    <tr><th>Тест</th><th>Бали</th><th>%</th><th>Дата</th></tr>
+                    @foreach (var a in home.RecentAttempts)
+                    {
+                        <tr>
+                            <td><a href="/results/@a.AttemptId">@a.TestTitle</a></td>
+                            <td>@a.Score.ToString("0.##") / @a.MaxScore.ToString("0.##")</td>
+                            <td>@a.Percent %</td>
+                            <td class="muted">@a.FinishedAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                        </tr>
+                    }
+                </table>
+            </div>
+        }
+    }
+}
+
+@code {
+    // Параметри пошуку живуть в адресі (/?q=...), тож працює кнопка «Назад» і посилання можна поділитися.
+    [SupplyParameterFromQuery(Name = "q")] public string? Q { get; set; }
+    [SupplyParameterFromQuery(Name = "kind")] public string? Kind { get; set; }
+    [SupplyParameterFromQuery(Name = "topic")] public string? Topic { get; set; }
+    [SupplyParameterFromQuery(Name = "min")] public int? Min { get; set; }
+    [SupplyParameterFromQuery(Name = "sort")] public string? Sort { get; set; }
+
+    HomeDto? home;
+    SearchResultDto? result;
+    string? error, searchError, codeError, code;
+
+    // Чернетка: те, що користувач уже ввів, але ще не застосував.
+    string draftQuery = "", draftKind = "all", draftTopic = "", draftSort = "new";
+    int draftMin;
+    bool filtersOpen;
+
+    bool IsSearching => !string.IsNullOrWhiteSpace(Q) || !string.IsNullOrWhiteSpace(Topic)
+                        || Kind is "tests" or "decks" || Min > 0 || Sort == "old";
+
+    int ActiveFilters => (Kind is "tests" or "decks" ? 1 : 0) + (string.IsNullOrWhiteSpace(Topic) ? 0 : 1)
+                         + (Min > 0 ? 1 : 0) + (Sort == "old" ? 1 : 0);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        draftQuery = Q ?? "";
+        draftKind = Kind is "tests" or "decks" ? Kind : "all";
+        draftTopic = Topic ?? "";
+        draftMin = Math.Max(0, Min ?? 0);
+        draftSort = Sort == "old" ? "old" : "new";
+
+        if (IsSearching) await RunSearch();
+        else if (home is null) await LoadHome();
+    }
+
+    async Task LoadHome()
+    {
+        try { home = await Api.GetAsync<HomeDto>("api/home"); }
+        catch (ApiException ex) { error = ex.Message; }
+    }
+
+    async Task RunSearch()
+    {
+        searchError = null;
+        result = null;
+        try
+        {
+            var url = $"api/search?q={Uri.EscapeDataString(draftQuery)}&kind={draftKind}" +
+                      $"&minQuestions={draftMin}&sort={draftSort}&topic={Uri.EscapeDataString(draftTopic)}";
+            result = await Api.GetAsync<SearchResultDto>(url);
+        }
+        catch (ApiException ex) { searchError = ex.Message; }
+    }
+
+    void SubmitSearch()
+    {
+        filtersOpen = false;
+        var url = Nav.GetUriWithQueryParameters("/", new Dictionary<string, object?>
+        {
+            ["q"] = string.IsNullOrWhiteSpace(draftQuery) ? null : draftQuery.Trim(),
+            ["kind"] = draftKind == "all" ? null : draftKind,
+            ["topic"] = string.IsNullOrWhiteSpace(draftTopic) ? null : draftTopic.Trim(),
+            ["min"] = draftMin > 0 ? draftMin : null,
+            ["sort"] = draftSort == "new" ? null : draftSort
+        });
+        Nav.NavigateTo(url);
+    }
+
+    void ToggleFilters() => filtersOpen = !filtersOpen;
+    void CloseFilters() => filtersOpen = false;
+
+    // Скидає фільтри й одразу оновлює результати (текст пошуку лишається).
+    void ResetFilters()
+    {
+        draftKind = "all";
+        draftTopic = "";
+        draftMin = 0;
+        draftSort = "new";
+        SubmitSearch();
+    }
+
+    // Українські форми множини: 1 тест, 2 тести, 5 тестів.
+    static string Plural(int n, string one, string few, string many)
+    {
+        int m10 = n % 10, m100 = n % 100;
+        if (m10 == 1 && m100 != 11) return one;
+        if (m10 is >= 2 and <= 4 && m100 is < 12 or > 14) return few;
+        return many;
+    }
+
+    async Task JoinByCode()
+    {
+        codeError = null;
+        if (string.IsNullOrWhiteSpace(code)) { codeError = "Введіть код тесту."; return; }
+        try
+        {
+            var id = await Api.GetAsync<Guid>("api/tests/code/" + Uri.EscapeDataString(code.Trim()));
+            Nav.NavigateTo($"/tests/{id}");
+        }
+        catch (ApiException ex) { codeError = ex.Message; }
+    }
+}
