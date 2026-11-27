@@ -21,17 +21,21 @@ else
         </div>
         <div class="field">
             <label>Опис</label>
-            <textarea @bind="deck.Description"></textarea>
+            <div class="desc-field">
+                <textarea class="desc-input" maxlength="@Limits.Description"
+                          @bind="deck.Description" @bind:event="oninput"></textarea>
+                <span class="desc-counter muted">@(deck.Description?.Length ?? 0) / @Limits.Description</span>
+            </div>
         </div>
         <div class="fields-2">
             <div class="field">
                 <label>Тема</label>
-                <input type="text" @bind="deck.Topic" placeholder="Наприклад, Англійська мова" />
+                <TopicPicker @bind-Value="deck.Topic" />
             </div>
             <div class="field">
                 <label>Хто бачить набір</label>
                 <select @bind="deck.Visibility">
-                    @foreach (var v in Enum.GetValues<Visibility>())
+                    @foreach (var v in VisibilityOptions.ForDecks)
                     {
                         <option value="@v">@Names.Of(v)</option>
                     }

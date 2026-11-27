@@ -1,9 +1,21 @@
 @page "/decks/{Id:guid}/study"
 @inject ApiClient Api
+@inject NavigationManager Nav
+@inject ConfirmService Confirm
+@layout FocusLayout
 
 <PageTitle>Вивчення — QuizCards</PageTitle>
 
-<p><a href="/decks/@Id">← До набору</a></p>
+@* Заголовок із хрестиком «вийти» праворуч угорі *@
+<div class="focus-head">
+    <h1>Вивчення карток</h1>
+    <div class="focus-head-side">
+        <button type="button" class="close-btn" title="Вийти з вивчення" aria-label="Вийти з вивчення" @onclick="AskExit">
+            <Icon Name="close" />
+        </button>
+    </div>
+</div>
+
 <ErrorAlert Message="@error" />
 
 @if (queue is null)
@@ -98,6 +110,17 @@ else
             needFocus = false;
             await cardElement.FocusAsync();
         }
+    }
+
+    /// <summary>Хрестик: якщо ще є картки — питаємо підтвердження, потім повертаємо до набору.</summary>
+    async Task AskExit()
+    {
+        if (queue is { Count: > 0 })
+        {
+            const string text = "Ви впевнені, що хочете вийти? Оцінки вже повторених карток збережено.";
+            if (!await Confirm.ConfirmAsync(text, "Вийти з вивчення", "Вийти")) return;
+        }
+        Nav.NavigateTo($"/decks/{Id}");
     }
 
     void Flip() => flipped = !flipped;

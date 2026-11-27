@@ -8,20 +8,22 @@ namespace QuizCards.Server.Controllers;
 
 /// <summary>Головна сторінка, бібліотека, пошук і завантаження зображень.</summary>
 [Route("api")]
-public class HomeController(AppDbContext db, StorageService storage, OnlineTracker online) : ApiControllerBase
+public class HomeController(AppDbContext db, StorageService storage) : ApiControllerBase
 {
     [HttpGet("home")]
     public async Task<HomeDto> Home()
     {
-        var now = DateTimeOffset.UtcNow;
         return new HomeDto
         {
             DisplayName = await db.Profiles.Where(p => p.Id == UserId).Select(p => p.DisplayName).FirstOrDefaultAsync() ?? "",
-            DueCards = await db.CardProgress.CountAsync(p => p.UserId == UserId && p.DueAt <= now),
             PublicTests = await db.Tests.CountAsync(t => t.Visibility == Visibility.Public),
-            PublicDecks = await db.Decks.CountAsync(d => d.Visibility == Visibility.Public),
             PublicCards = await db.Decks.Where(d => d.Visibility == Visibility.Public).SumAsync(d => d.Cards.Count),
-            OnlineUsers = online.Count()
+            // Одна людина = один рахунок, навіть якщо вона входила різними способами (пароль, Google) і має кілька профілів.
+            UsersToday = await db.Profiles
+                .Where(p => p.LastSeenAt >= ActivityTracker.StartOfToday())
+                .Select(p => p.Email.ToLower())
+                .Distinct()
+                .CountAsync()
         };
     }
 
@@ -29,24 +31,30 @@ public class HomeController(AppDbContext db, StorageService storage, OnlineTrack
     /// <param name="kind">all, tests або decks.</param>
     /// <param name="days">0 — за весь час, інакше лише за останні N днів.</param>
     /// <param name="sort">new (спершу нові) або old.</param>
-    /// <param name="q">Код тесту або частина назви.</param>
+    /// <param name="q">Частина назви чи теми, код тесту або дата (27.11.2026, 27.11).</param>
     /// <param name="status">all, done (завершені) або unfinished (розпочаті, але не завершені тести).</param>
+    /// <param name="tz">Зсув часового поясу користувача від UTC у хвилинах — щоб дата в пошуку означала його добу.</param>
     [HttpGet("history")]
-    public async Task<List<HistoryItemDto>> History(string kind = "all", int days = 0, string sort = "new", string? q = null, string status = "all")
+    public async Task<List<HistoryItemDto>> History(string kind = "all", int days = 0, string sort = "new", string? q = null, string status = "all", int tz = 0)
     {
         // Незавершеними бувають лише тести, тож для «unfinished» набори карток не показуємо.
         if (status == "unfinished" && kind == "decks") return [];
         DateTimeOffset? since = days > 0 ? DateTimeOffset.UtcNow.AddDays(-days) : null;
         string text = (q ?? "").Trim();
         string pattern = $"%{text}%";
+        // Якщо запит — дата, шукаємо записи за цю добу, а не за назвою.
+        var day = ParseDay(text, tz);
         var items = new List<HistoryItemDto>();
 
         if (kind is "all" or "tests")
         {
             var attempts = db.Attempts.Where(a => a.UserId == UserId && a.Status != AttemptStatus.InProgress && a.FinishedAt != null);
             if (since != null) attempts = attempts.Where(a => a.FinishedAt >= since);
-            if (text.Length > 0)
-                attempts = attempts.Where(a => a.Test.AccessCode.ToUpper() == text.ToUpper() || EF.Functions.ILike(a.Test.Title, pattern));
+            if (day is { } d1)
+                attempts = attempts.Where(a => a.FinishedAt >= d1.From && a.FinishedAt < d1.To);
+            else if (text.Length > 0)
+                attempts = attempts.Where(a => a.Test.AccessCode.ToUpper() == text.ToUpper() || EF.Functions.ILike(a.Test.Title, pattern)
+                                               || EF.Functions.ILike(a.Test.Topic ?? "", pattern));
             attempts = sort == "old" ? attempts.OrderBy(a => a.FinishedAt) : attempts.OrderByDescending(a => a.FinishedAt);
 
             if (status != "unfinished")
@@ -55,10 +63,14 @@ public class HomeController(AppDbContext db, StorageService storage, OnlineTrack
                     Kind = "test",
                     ItemId = a.TestId,
                     Title = a.Test.Title,
+                    Topic = a.Test.Topic,
                     AttemptId = a.Id,
                     Score = a.Score,
                     MaxScore = a.MaxScore,
                     Percent = a.MaxScore == 0 ? 0 : (int)Math.Round(a.Score / a.MaxScore * 100),
+                    CorrectCount = a.Answers.Count(x => x.IsCorrect),
+                    QuestionCount = a.Test.Questions.Count,
+                    StartedAt = a.StartedAt,
                     Date = a.FinishedAt!.Value
                 }).ToListAsync());
 
@@ -69,14 +81,18 @@ public class HomeController(AppDbContext db, StorageService storage, OnlineTrack
                 var open = db.Attempts.Where(a => a.UserId == UserId && a.Status == AttemptStatus.InProgress
                                                   && (a.Deadline == null || a.Deadline > expiredBefore));
                 if (since != null) open = open.Where(a => a.StartedAt >= since);
-                if (text.Length > 0)
-                    open = open.Where(a => a.Test.AccessCode.ToUpper() == text.ToUpper() || EF.Functions.ILike(a.Test.Title, pattern));
+                if (day is { } d2)
+                    open = open.Where(a => a.StartedAt >= d2.From && a.StartedAt < d2.To);
+                else if (text.Length > 0)
+                    open = open.Where(a => a.Test.AccessCode.ToUpper() == text.ToUpper() || EF.Functions.ILike(a.Test.Title, pattern)
+                                           || EF.Functions.ILike(a.Test.Topic ?? "", pattern));
 
                 items.AddRange(await open.OrderByDescending(a => a.StartedAt).Take(50).Select(a => new HistoryItemDto
                 {
                     Kind = "test",
                     ItemId = a.TestId,
                     Title = a.Test.Title,
+                    Topic = a.Test.Topic,
                     AttemptId = a.Id,
                     Unfinished = true,
                     AnsweredCount = a.Answers.Count,
@@ -94,16 +110,18 @@ public class HomeController(AppDbContext db, StorageService storage, OnlineTrack
 
             var decks = from p in reviews
                         join d in db.Decks on p.Card.DeckId equals d.Id
-                        group p by new { d.Id, d.Title } into g
+                        group p by new { d.Id, d.Title, d.Topic } into g
                         select new HistoryItemDto
                         {
                             Kind = "deck",
                             ItemId = g.Key.Id,
                             Title = g.Key.Title,
+                            Topic = g.Key.Topic,
                             CardsReviewed = g.Count(),
                             Date = g.Max(p => p.LastReviewedAt)!.Value
                         };
-            if (text.Length > 0) decks = decks.Where(d => EF.Functions.ILike(d.Title, pattern));
+            if (day is { } d3) decks = decks.Where(d => d.Date >= d3.From && d.Date < d3.To);
+            else if (text.Length > 0) decks = decks.Where(d => EF.Functions.ILike(d.Title, pattern) || EF.Functions.ILike(d.Topic ?? "", pattern));
             decks = sort == "old" ? decks.OrderBy(d => d.Date) : decks.OrderByDescending(d => d.Date);
             items.AddRange(await decks.Take(50).ToListAsync());
         }
@@ -112,9 +130,23 @@ public class HomeController(AppDbContext db, StorageService storage, OnlineTrack
         return ordered.Take(50).ToList();
     }
 
-    /// <summary>Сигнал «я на сайті»: відкрита вкладка надсилає його раз на хвилину. Повертає кількість онлайн.</summary>
-    [HttpPost("presence")]
-    public int Presence() => online.Count(); // сам запит уже оновив час (див. Program.cs)
+    /// <summary>
+    /// Розпізнає дату в запиті історії: 27.11.2026, 27.11.26, 27.11 (поточний рік), також через «/» чи «-».
+    /// Повертає межі доби користувача в UTC або null, якщо це не дата.
+    /// </summary>
+    static (DateTimeOffset From, DateTimeOffset To)? ParseDay(string text, int tzMinutes)
+    {
+        if (text.Length == 0) return null;
+        var normalized = text.Replace('/', '.').Replace('-', '.');
+        var offset = TimeSpan.FromMinutes(Math.Clamp(tzMinutes, -14 * 60, 14 * 60));
+        string[] formats = ["d.M.yyyy", "d.M.yy", "d.M"];
+        if (!DateTime.TryParseExact(normalized, formats, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var date)) return null;
+        if (!normalized.Count(c => c == '.').Equals(2))
+            date = new DateTime(DateTimeOffset.UtcNow.ToOffset(offset).Year, date.Month, date.Day);
+        var from = new DateTimeOffset(date.Date, offset).ToUniversalTime();
+        return (from, from.AddDays(1));
+    }
 
     [HttpGet("library")]
     public async Task<LibraryDto> Library() => new()
@@ -130,13 +162,14 @@ public class HomeController(AppDbContext db, StorageService storage, OnlineTrack
     };
 
     /// <summary>
-    /// Блок «Може вас зацікавити» на головній (сітка 5×4): випадкові публічні тести й набори карток усіх тем упереміш.
-    /// Під кожною карткою клієнт підписує її тему.
+    /// Блок «Може вас зацікавити» на головній: випадкові публічні тести й набори карток усіх тем упереміш.
+    /// Клієнт показує їх сторінками по 20 (сітка 5×4) з нумерацією 1, 2, 3… під сіткою
+    /// і підписує під кожною карткою її тему.
     /// </summary>
     [HttpGet("discover")]
     public async Task<DiscoverDto> Discover()
     {
-        const int count = 20;
+        const int count = 100; // до 5 сторінок по 20
         var tests = db.Tests.Where(t => t.Visibility == Visibility.Public && t.Questions.Count > 0);
         var decks = db.Decks.Where(d => d.Visibility == Visibility.Public && d.Cards.Count > 0);
 
@@ -159,8 +192,9 @@ public class HomeController(AppDbContext db, StorageService storage, OnlineTrack
     /// <param name="minQuestions">Мінімальна кількість запитань / карток.</param>
     /// <param name="sort">new (спершу нові) або old.</param>
     /// <param name="topic">Тема тесту або набору карток.</param>
+    /// <param name="saved">Лише вподобані поточним користувачем.</param>
     [HttpGet("search")]
-    public async Task<SearchResultDto> Search(string? q, string kind = "all", int minQuestions = 0, string sort = "new", string? topic = null)
+    public async Task<SearchResultDto> Search(string? q, string kind = "all", int minQuestions = 0, string sort = "new", string? topic = null, bool saved = false)
     {
         var words = SearchPatterns(q);
         string topicPattern = $"%{(topic ?? "").Trim()}%";
@@ -170,6 +204,7 @@ public class HomeController(AppDbContext db, StorageService storage, OnlineTrack
         {
             var tests = db.Tests.Where(t => t.Visibility == Visibility.Public && t.Questions.Count >= minQuestions)
                 .Where(t => EF.Functions.ILike(t.Topic ?? "", topicPattern));
+            if (saved) tests = tests.Where(t => db.SavedItems.Any(s => s.UserId == UserId && s.TestId == t.Id));
             // Кожне слово запиту має знайтися в назві, темі (категорії) або описі.
             foreach (var p in words)
                 tests = tests.Where(t => EF.Functions.ILike(t.Title, p) || EF.Functions.ILike(t.Topic ?? "", p)
@@ -182,6 +217,7 @@ public class HomeController(AppDbContext db, StorageService storage, OnlineTrack
         {
             var decks = db.Decks.Where(d => d.Visibility == Visibility.Public && d.Cards.Count >= minQuestions)
                 .Where(d => EF.Functions.ILike(d.Topic ?? "", topicPattern));
+            if (saved) decks = decks.Where(d => db.SavedItems.Any(s => s.UserId == UserId && s.DeckId == d.Id));
             foreach (var p in words)
                 decks = decks.Where(d => EF.Functions.ILike(d.Title, p) || EF.Functions.ILike(d.Topic ?? "", p)
                                          || EF.Functions.ILike(d.Description ?? "", p));

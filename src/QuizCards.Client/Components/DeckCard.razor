@@ -11,10 +11,16 @@
         <span class="muted">@Deck.Description</span>
     }
     <span class="muted">@Deck.CardCount карт. · @Deck.AuthorName</span>
+    @if (ChildContent is not null)
+    {
+        <div class="item-card-foot">@ChildContent</div>
+    }
 </a>
 
 @code {
     [Parameter, EditorRequired] public DeckSummaryDto Deck { get; set; } = default!;
     /// <summary>false — коли тему вже підписано під карткою (ряд на головній).</summary>
     [Parameter] public bool ShowTopic { get; set; } = true;
+    /// <summary>Додатковий вміст унизу картки (напр. категорія на головній).</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
 }

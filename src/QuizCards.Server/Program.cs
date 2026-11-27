@@ -23,7 +23,9 @@ builder.Services.AddHttpClient<StorageService>();
 builder.Services.AddSingleton<SupabaseJwks>();
 builder.Services.AddSingleton<VerifyAttempts>();
 builder.Services.AddScoped<AttemptService>();
-builder.Services.AddSingleton<OnlineTracker>();
+builder.Services.AddSingleton<ActivityTracker>();
+builder.Services.AddDataProtection();
+builder.Services.AddSingleton<TestPasswordVault>();
 
 // ---------- Автентифікація: перевірка JWT-токенів, виданих Supabase Auth ----------
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
@@ -80,12 +82,32 @@ app.MapStaticAssets(); // віддає файли клієнтського за�
 app.UseAuthentication();
 app.UseAuthorization();
 
-// Кожен запит користувача, що увійшов, оновлює його «востаннє онлайн».
+// Запит користувача, що увійшов, позначає його як «був сьогодні» (у базі — не частіше разу на 10 хвилин).
+// Якщо профілю ще немає (перший вхід через Google створює його саме в цьому запиті), пробуємо ще раз після обробки.
 app.Use(async (ctx, next) =>
 {
-    if (Guid.TryParse(ctx.User.FindFirst("sub")?.Value, out var userId))
-        ctx.RequestServices.GetRequiredService<OnlineTracker>().Touch(userId);
+    if (!Guid.TryParse(ctx.User.FindFirst("sub")?.Value, out var userId))
+    {
+        await next();
+        return;
+    }
+
+    var tracker = ctx.RequestServices.GetRequiredService<ActivityTracker>();
+    async Task<bool> TrySave()
+    {
+        if (!tracker.ShouldSave(userId)) return true;
+        var now = DateTimeOffset.UtcNow;
+        int updated = await ctx.RequestServices.GetRequiredService<AppDbContext>().Profiles
+            .Where(p => p.Id == userId)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.LastSeenAt, now));
+        if (updated == 0) return false;
+        tracker.MarkSaved(userId, now);
+        return true;
+    }
+
+    bool saved = await TrySave();
     await next();
+    if (!saved) await TrySave();
 });
 
 app.MapControllers();

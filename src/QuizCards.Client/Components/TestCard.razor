@@ -1,20 +1,60 @@
-@* Картка тесту у списках (головна, бібліотека, пошук). *@
+@* Картка тесту у списках (головна, бібліотека, пошук). Сердечко додає тест у вподобані. *@
+@inject ApiClient Api
+
 <a class="item-card" href="/tests/@Test.Id">
     @if (!string.IsNullOrEmpty(Test.CoverUrl))
     {
         <img class="cover" src="@Test.CoverUrl" alt="" />
     }
-    <span class="badge">Тест</span>
+    <div class="item-card-top">
+        <span class="badge">Тест</span>
+        <button type="button" class="like-btn @(Test.IsSaved ? "liked" : "")" disabled="@busy"
+                title="@(Test.IsSaved ? "Прибрати з вподобаних" : "Додати у вподобані")"
+                aria-label="@(Test.IsSaved ? "Прибрати з вподобаних" : "Додати у вподобані")"
+                aria-pressed="@(Test.IsSaved ? "true" : "false")"
+                @onclick="ToggleLike" @onclick:preventDefault @onclick:stopPropagation>
+            <Icon Name="heart" />
+        </button>
+    </div>
     <h3>@Test.Title</h3>
     @if (ShowTopic && !string.IsNullOrEmpty(Test.Topic))
     {
         <span class="muted">Тема: @Test.Topic</span>
     }
     <span class="muted">@Test.QuestionCount запит. · @Test.AuthorName</span>
+    @if (ChildContent is not null)
+    {
+        <div class="item-card-foot">@ChildContent</div>
+    }
 </a>
 
 @code {
     [Parameter, EditorRequired] public TestSummaryDto Test { get; set; } = default!;
     /// <summary>false — коли тему вже підписано під карткою (ряд на головній).</summary>
     [Parameter] public bool ShowTopic { get; set; } = true;
+    /// <summary>Викликається після того, як тест додали у вподобані або прибрали звідти.</summary>
+    [Parameter] public EventCallback<TestSummaryDto> LikeChanged { get; set; }
+    /// <summary>Додатковий вміст унизу картки (напр. категорія на головній).</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    bool busy;
+
+    async Task ToggleLike()
+    {
+        if (busy) return;
+        busy = true;
+        bool wasSaved = Test.IsSaved;
+        Test.IsSaved = !wasSaved; // одразу показуємо результат, при помилці повертаємо назад
+        try
+        {
+            if (wasSaved) await Api.DeleteAsync($"api/tests/{Test.Id}/save");
+            else await Api.PostAsync($"api/tests/{Test.Id}/save");
+            await LikeChanged.InvokeAsync(Test);
+        }
+        catch (ApiException)
+        {
+            Test.IsSaved = wasSaved;
+        }
+        finally { busy = false; }
+    }
 }

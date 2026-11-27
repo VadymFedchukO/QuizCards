@@ -1,0 +1,89 @@
+@* Вибір тривалості у вигляді таймера «год : хв : сек» з перемикачем «Без ліміту».
+   Значення — кількість секунд; null → без обмеження. *@
+
+<div class="duration-picker">
+    <div class="dp-part">
+        <input type="number" min="0" max="99" inputmode="numeric" placeholder="00"
+               value="@Show(h)" @onchange="e => Set(e, 0)" aria-label="Години" disabled="@Unlimited" />
+        <span>год</span>
+    </div>
+    <b class="dp-sep">:</b>
+    <div class="dp-part">
+        <input type="number" min="0" max="59" inputmode="numeric" placeholder="00"
+               value="@Show(m)" @onchange="e => Set(e, 1)" aria-label="Хвилини" disabled="@Unlimited" />
+        <span>хв</span>
+    </div>
+    <b class="dp-sep">:</b>
+    <div class="dp-part">
+        <input type="number" min="0" max="59" inputmode="numeric" placeholder="00"
+               value="@Show(s)" @onchange="e => Set(e, 2)" aria-label="Секунди" disabled="@Unlimited" />
+        <span>сек</span>
+    </div>
+    <label class="check dp-unlimited">
+        <input type="checkbox" checked="@Unlimited" @onchange="Toggle" /> Без ліміту
+    </label>
+</div>
+
+@code {
+    [Parameter] public int? Value { get; set; }
+    [Parameter] public EventCallback<int?> ValueChanged { get; set; }
+
+    int h, m, s;
+
+    protected override void OnParametersSet()
+    {
+        int total = Value ?? 0;
+        h = total / 3600;
+        m = total % 3600 / 60;
+        s = total % 60;
+    }
+
+    // Нульова частина лишається порожньою — сірий плейсхолдер «00» і так показує нуль.
+    string Show(int v) => v == 0 ? "" : v.ToString("00");
+
+    async Task Set(ChangeEventArgs e, int part)
+    {
+        int.TryParse(e.Value?.ToString(), out int v);
+        v = Math.Max(0, v);
+        switch (part)
+        {
+            case 0: h = Math.Min(v, 99); break;
+            case 1: m = v; break;   // 90 хв → 1 год 30 хв після нормалізації
+            case 2: s = v; break;
+        }
+        int total = Math.Min(h * 3600 + m * 60 + s, 99 * 3600 + 59 * 60 + 59);
+        Value = total > 0 ? total : null;
+        OnParametersSet();
+        await ValueChanged.InvokeAsync(Value);
+    }
+
+    bool Unlimited => Value is null;
+
+    // Останнє значення, щоб повернути його після вимкнення «Без ліміту».
+    int lastValue = 10 * 60;
+
+    async Task Toggle(ChangeEventArgs e)
+    {
+        if (e.Value is true)
+        {
+            if (Value is int v) lastValue = v;
+            Value = null;
+        }
+        else
+        {
+            Value = lastValue;
+        }
+        OnParametersSet();
+        await ValueChanged.InvokeAsync(Value);
+    }
+
+    /// <summary>Людський запис тривалості: «1 год 30 хв», «45 сек».</summary>
+    public static string Format(int seconds)
+    {
+        var parts = new List<string>();
+        if (seconds / 3600 > 0) parts.Add($"{seconds / 3600} год");
+        if (seconds % 3600 / 60 > 0) parts.Add($"{seconds % 3600 / 60} хв");
+        if (seconds % 60 > 0) parts.Add($"{seconds % 60} сек");
+        return parts.Count > 0 ? string.Join(" ", parts) : "0 сек";
+    }
+}

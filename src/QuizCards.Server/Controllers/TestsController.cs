@@ -8,7 +8,7 @@ namespace QuizCards.Server.Controllers;
 
 /// <summary>Створення, редагування, перегляд тестів, аналітика та початок проходження.</summary>
 [Route("api/tests")]
-public class TestsController(AppDbContext db, AttemptService attempts) : ApiControllerBase
+public class TestsController(AppDbContext db, AttemptService attempts, TestPasswordVault vault) : ApiControllerBase
 {
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<TestDetailsDto>> Get(Guid id)
@@ -16,6 +16,17 @@ public class TestsController(AppDbContext db, AttemptService attempts) : ApiCont
         var t = await db.Tests.Include(x => x.Author).Include(x => x.Questions).FirstOrDefaultAsync(x => x.Id == id);
         if (t is null) return NotFoundError("Тест не знайдено");
         if (!Queries.CanView(t.AuthorId, t.Visibility, UserId)) return Forbidden();
+
+        if (await IsLockedAsync(t))
+            return new TestDetailsDto
+            {
+                Id = t.Id,
+                Title = t.Title,
+                AuthorName = t.Author.DisplayName,
+                Visibility = t.Visibility,
+                CreatedAt = t.CreatedAt,
+                Locked = true
+            };
 
         var mine = await db.Attempts.Where(a => a.TestId == id && a.UserId == UserId).ToListAsync();
         return new TestDetailsDto
@@ -32,11 +43,12 @@ public class TestsController(AppDbContext db, AttemptService attempts) : ApiCont
             IsMine = t.AuthorId == UserId,
             IsSaved = await db.SavedItems.AnyAsync(s => s.UserId == UserId && s.TestId == id),
             AccessCode = t.AuthorId == UserId ? t.AccessCode : "",
-            TimeLimitMinutes = t.TimeLimitMinutes,
+            TimeLimitSeconds = t.TimeLimitSeconds,
             MaxAttempts = t.MaxAttempts,
             AttemptsUsed = mine.Count,
             InProgressAttemptId = mine.FirstOrDefault(a => a.Status == AttemptStatus.InProgress)?.Id,
-            DeckId = await db.Decks.Where(d => d.SourceTestId == id && d.AuthorId == UserId).Select(d => (Guid?)d.Id).FirstOrDefaultAsync()
+            HasPassword = t.AuthorId == UserId && t.PasswordHash != null,
+            Password = t.AuthorId == UserId ? vault.TryUnprotect(t.PasswordEncrypted) : null
         };
     }
 
@@ -65,6 +77,7 @@ public class TestsController(AppDbContext db, AttemptService attempts) : ApiCont
 
         var t = new Test { AuthorId = UserId, AccessCode = await UniqueCodeAsync() };
         TestLogic.Apply(t, dto);
+        KeepPasswordCopy(t, dto);
         db.Tests.Add(t);
         await db.SaveChangesAsync();
         return t.Id;
@@ -73,13 +86,17 @@ public class TestsController(AppDbContext db, AttemptService attempts) : ApiCont
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> Update(Guid id, TestEditDto dto)
     {
-        if (TestLogic.Validate(dto) is string err) return Error(err);
-
         var t = await attempts.LoadTestAsync(id);
         if (t is null) return NotFoundError("Тест не знайдено");
         if (t.AuthorId != UserId) return Forbidden();
+        if (TestLogic.Validate(dto, t.PasswordHash != null) is string err) return Error(err);
 
+        var oldHash = t.PasswordHash;
         TestLogic.Apply(t, dto);
+        KeepPasswordCopy(t, dto);
+        // Пароль змінено або знято — раніше видані доступи більше не діють.
+        if (t.PasswordHash != oldHash)
+            await db.TestAccesses.Where(a => a.TestId == id).ExecuteDeleteAsync();
         await db.SaveChangesAsync();
         return NoContent();
     }
@@ -95,6 +112,19 @@ public class TestsController(AppDbContext db, AttemptService attempts) : ApiCont
         return NoContent();
     }
 
+    /// <summary>Новий код доступу — старий одразу перестає працювати.</summary>
+    [HttpPost("{id:guid}/code")]
+    public async Task<ActionResult<string>> RegenerateCode(Guid id)
+    {
+        var t = await db.Tests.FindAsync(id);
+        if (t is null) return NotFoundError("Тест не знайдено");
+        if (t.AuthorId != UserId) return Forbidden();
+        t.AccessCode = await UniqueCodeAsync();
+        await db.SaveChangesAsync();
+        // Явно як JSON ("ABCDEF"): інакше рядок іде як text/plain і клієнт не може його розібрати.
+        return new JsonResult(t.AccessCode);
+    }
+
     /// <summary>Копія чужого (або свого) тесту для редагування.</summary>
     [HttpPost("{id:guid}/copy")]
     public async Task<ActionResult<Guid>> Copy(Guid id)
@@ -102,6 +132,7 @@ public class TestsController(AppDbContext db, AttemptService attempts) : ApiCont
         var t = await attempts.LoadTestAsync(id);
         if (t is null) return NotFoundError("Тест не знайдено");
         if (!Queries.CanView(t.AuthorId, t.Visibility, UserId)) return Forbidden();
+        if (await IsLockedAsync(t)) return PasswordRequired();
 
         var dto = TestLogic.ToEditDto(t);
         dto.Title = "Копія: " + dto.Title;
@@ -119,11 +150,31 @@ public class TestsController(AppDbContext db, AttemptService attempts) : ApiCont
         return copy.Id;
     }
 
+    /// <summary>Перевірка пароля «Приватного» тесту. Після успіху користувач має доступ до тесту.</summary>
+    [HttpPost("{id:guid}/unlock")]
+    public async Task<IActionResult> Unlock(Guid id, UnlockDto dto)
+    {
+        var t = await db.Tests.FindAsync(id);
+        if (t is null || !Queries.CanView(t.AuthorId, t.Visibility, UserId)) return NotFoundError("Тест не знайдено");
+        if (!await IsLockedAsync(t)) return NoContent();
+
+        if (!PasswordHasher.Verify(dto.Password.Trim(), t.PasswordHash!))
+        {
+            await Task.Delay(500); // уповільнюємо підбір пароля
+            return Error("Неправильний пароль.", code: "wrong_password");
+        }
+
+        db.TestAccesses.Add(new TestAccess { UserId = UserId, TestId = id });
+        await db.SaveChangesAsync();
+        return NoContent();
+    }
+
     [HttpPost("{id:guid}/save")]
     public async Task<IActionResult> Save(Guid id)
     {
         var t = await db.Tests.FindAsync(id);
         if (t is null || !Queries.CanView(t.AuthorId, t.Visibility, UserId)) return NotFoundError("Тест не знайдено");
+        if (await IsLockedAsync(t)) return PasswordRequired();
         if (!await db.SavedItems.AnyAsync(s => s.UserId == UserId && s.TestId == id))
         {
             db.SavedItems.Add(new SavedItem { UserId = UserId, TestId = id });
@@ -139,38 +190,6 @@ public class TestsController(AppDbContext db, AttemptService attempts) : ApiCont
         return NoContent();
     }
 
-    /// <summary>Створює набір карток із запитань тесту: лицьова сторона — запитання, зворотна — правильна відповідь.</summary>
-    [HttpPost("{id:guid}/deck")]
-    public async Task<ActionResult<Guid>> MakeDeck(Guid id)
-    {
-        var t = await attempts.LoadTestAsync(id);
-        if (t is null) return NotFoundError("Тест не знайдено");
-        if (!Queries.CanView(t.AuthorId, t.Visibility, UserId)) return Forbidden();
-
-        var existing = await db.Decks.FirstOrDefaultAsync(d => d.SourceTestId == id && d.AuthorId == UserId);
-        if (existing != null) return existing.Id;
-
-        var deck = new Deck
-        {
-            AuthorId = UserId,
-            SourceTestId = id,
-            Title = t.Title,
-            Description = $"Створено з тесту «{t.Title}»",
-            Topic = t.Topic,
-            Visibility = t.AuthorId == UserId ? t.Visibility : Visibility.Private,
-            Cards = t.Questions.OrderBy(q => q.Position).Select((q, i) => new Card
-            {
-                Position = i,
-                Front = q.Text,
-                Back = TestLogic.DescribeCorrect(q),
-                ImageUrl = q.ImageUrl
-            }).ToList()
-        };
-        db.Decks.Add(deck);
-        await db.SaveChangesAsync();
-        return deck.Id;
-    }
-
     /// <summary>Почати (або продовжити) проходження тесту.</summary>
     [HttpPost("{id:guid}/attempts")]
     public async Task<ActionResult<AttemptDto>> Start(Guid id)
@@ -178,6 +197,7 @@ public class TestsController(AppDbContext db, AttemptService attempts) : ApiCont
         var t = await attempts.LoadTestAsync(id);
         if (t is null) return NotFoundError("Тест не знайдено");
         if (!Queries.CanView(t.AuthorId, t.Visibility, UserId)) return Forbidden();
+        if (await IsLockedAsync(t)) return PasswordRequired();
 
         var (attempt, error) = await attempts.StartAsync(t, UserId);
         if (error != null) return Error(error);
@@ -227,6 +247,20 @@ public class TestsController(AppDbContext db, AttemptService attempts) : ApiCont
             });
         }
         return result;
+    }
+
+    /// <summary>Тест «Приватний», користувач не автор і ще не вводив правильний пароль.</summary>
+    async Task<bool> IsLockedAsync(Test t) =>
+        t.Visibility == Visibility.Password && t.PasswordHash != null && t.AuthorId != UserId
+        && !await db.TestAccesses.AnyAsync(a => a.TestId == t.Id && a.UserId == UserId);
+
+    ObjectResult PasswordRequired() => Error("Цей тест захищено паролем.", StatusCodes.Status403Forbidden, "password_required");
+
+    /// <summary>Новий пароль (якщо його ввели) зберігаємо ще й у зашифрованому вигляді — для показу автору.</summary>
+    void KeepPasswordCopy(Test t, TestEditDto dto)
+    {
+        if (t.Visibility == Visibility.Password && !string.IsNullOrWhiteSpace(dto.Password))
+            t.PasswordEncrypted = vault.Protect(dto.Password.Trim());
     }
 
     async Task<string> UniqueCodeAsync()

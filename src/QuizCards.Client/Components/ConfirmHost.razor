@@ -1,0 +1,46 @@
+@implements IDisposable
+@inject ConfirmService Confirm
+
+@* Місце, де з'являється вікно підтвердження. Підключене один раз в App.razor. *@
+@if (Confirm.Current is { } c)
+{
+    <div class="modal-backdrop" @onclick="() => Confirm.Close(false)">
+        <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text"
+             @onclick:stopPropagation @onkeydown="OnKey">
+            <h3 id="confirm-title" class="modal-title">@c.Title</h3>
+            <p id="confirm-text" class="modal-text">@c.Message</p>
+            <div class="modal-actions">
+                <button type="button" class="btn" @onclick="() => Confirm.Close(false)">@c.CancelText</button>
+                <button type="button" class="btn @(c.Danger ? "danger-solid" : "primary")" @ref="okButton"
+                        @onclick="() => Confirm.Close(true)">@c.OkText</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    ElementReference okButton;
+    bool needFocus;
+
+    protected override void OnInitialized() => Confirm.Changed += OnChanged;
+
+    void OnChanged()
+    {
+        needFocus = Confirm.Current != null;
+        InvokeAsync(StateHasChanged);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!needFocus) return;
+        needFocus = false;
+        try { await okButton.FocusAsync(); } catch { }
+    }
+
+    void OnKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") Confirm.Close(false);
+    }
+
+    public void Dispose() => Confirm.Changed -= OnChanged;
+}

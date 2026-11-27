@@ -8,7 +8,7 @@
     <base href="/" />
     <link rel="preload" id="webassembly" />
     <link rel="icon" type="image/png" href="icon-192.png" />
-    <link rel="stylesheet" href="css/app.css?v=23" />
+    <link rel="stylesheet" href="css/app.css?v=25" />
     <script type="importmap"></script>
 </head>
 
@@ -22,6 +22,30 @@
         <span class="dismiss">✕</span>
     </div>
     <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
+    <script>
+        // Enter на сторінці проходження = «Далі», якщо фокус не в полі введення тексту.
+        window.quizKeys = {
+            handler: null,
+            register(dotnet) {
+                this.unregister();
+                this.handler = e => {
+                    if (e.key !== 'Enter' || e.repeat || e.isComposing || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+                    const t = e.target;
+                    if (t instanceof HTMLElement) {
+                        if (t.isContentEditable || t.closest('textarea, select, button, a')) return;
+                        if (t instanceof HTMLInputElement && t.type !== 'radio' && t.type !== 'checkbox') return;
+                    }
+                    e.preventDefault();
+                    dotnet.invokeMethodAsync('OnEnter');
+                };
+                document.addEventListener('keydown', this.handler);
+            },
+            unregister() {
+                if (this.handler) document.removeEventListener('keydown', this.handler);
+                this.handler = null;
+            }
+        };
+    </script>
 </body>
 
 </html>

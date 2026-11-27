@@ -21,15 +21,15 @@ else
 {
     <h2>Мої тести (@lib.MyTests.Count)</h2>
     @if (lib.MyTests.Count == 0) { <p class="muted">Немає.</p> }
-    <div class="grid">@foreach (var t in lib.MyTests) { <TestCard Test="t" /> }</div>
+    <div class="grid">@foreach (var t in lib.MyTests) { <TestCard @key="t.Id" Test="t" LikeChanged="SyncLike" /> }</div>
 
     <h2>Мої набори карток (@lib.MyDecks.Count)</h2>
     @if (lib.MyDecks.Count == 0) { <p class="muted">Немає.</p> }
     <div class="grid">@foreach (var d in lib.MyDecks) { <DeckCard Deck="d" /> }</div>
 
-    <h2>Збережені тести (@lib.SavedTests.Count)</h2>
-    @if (lib.SavedTests.Count == 0) { <p class="muted">Знайдіть тест у пошуку і натисніть «Зберегти».</p> }
-    <div class="grid">@foreach (var t in lib.SavedTests) { <TestCard Test="t" /> }</div>
+    <h2>Вподобані тести (@lib.SavedTests.Count)</h2>
+    @if (lib.SavedTests.Count == 0) { <p class="muted">Знайдіть тест у пошуку і натисніть сердечко на його картці.</p> }
+    <div class="grid">@foreach (var t in lib.SavedTests) { <TestCard @key="t.Id" Test="t" LikeChanged="SyncLike" /> }</div>
 
     <h2>Збережені набори (@lib.SavedDecks.Count)</h2>
     @if (lib.SavedDecks.Count == 0) { <p class="muted">Немає.</p> }
@@ -44,5 +44,17 @@ else
     {
         try { lib = await Api.GetAsync<LibraryDto>("api/library"); }
         catch (ApiException ex) { error = ex.Message; }
+    }
+
+    /// <summary>Сердечко на картці: оновлюємо список вподобаних і стан тієї ж картки в «Моїх тестах».</summary>
+    void SyncLike(TestSummaryDto changed)
+    {
+        if (lib is null) return;
+        foreach (var t in lib.MyTests.Where(t => t.Id == changed.Id)) t.IsSaved = changed.IsSaved;
+        if (changed.IsSaved)
+        {
+            if (!lib.SavedTests.Any(t => t.Id == changed.Id)) lib.SavedTests.Insert(0, changed);
+        }
+        else lib.SavedTests.RemoveAll(t => t.Id == changed.Id);
     }
 }

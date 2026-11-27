@@ -11,7 +11,8 @@
 }
 else
 {
-    <div class="box" style="text-align:center">
+    <div class="result-page">
+    <div class="box result-head">
         <h1>@result.TestTitle</h1>
         <div class="big-score">@result.Percent %</div>
         <p>Набрано <b>@result.Score.ToString("0.##")</b> з <b>@result.MaxScore.ToString("0.##")</b> балів</p>
@@ -53,6 +54,7 @@ else
             }
         </div>
     }
+    </div>
 }
 
 @code {

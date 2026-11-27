@@ -241,6 +241,22 @@ public class StorageService(HttpClient http, IOptions<SupabaseOptions> options, 
     /// <summary>Створює бакет під час запуску, якщо його ще немає.</summary>
     public async Task EnsureBucketAsync()
     {
+        // Спершу перевіряємо список бакетів (GET завжди дає 200). Інакше POST на вже наявний бакет
+        // щоразу отримує від Supabase 400 «Duplicate», і цей рядок засмічує журнал запуску.
+        using (var list = Request(HttpMethod.Get, $"{_o.BaseUrl}/storage/v1/bucket"))
+        using (var listResp = await http.SendAsync(list))
+        {
+            if (listResp.IsSuccessStatusCode)
+            {
+                using var doc = JsonDocument.Parse(await listResp.Content.ReadAsStringAsync());
+                if (doc.RootElement.ValueKind == JsonValueKind.Array &&
+                    doc.RootElement.EnumerateArray().Any(b => b.TryGetProperty("id", out var id) && id.GetString() == Bucket))
+                    return;
+            }
+            else
+                log.LogWarning("Не вдалося отримати список бакетів: {Status} {Text}", listResp.StatusCode, await listResp.Content.ReadAsStringAsync());
+        }
+
         using var r = Request(HttpMethod.Post, $"{_o.BaseUrl}/storage/v1/bucket");
         r.Content = JsonContent.Create(new { id = Bucket, name = Bucket, @public = true, file_size_limit = 5 * 1024 * 1024 });
         using var resp = await http.SendAsync(r);

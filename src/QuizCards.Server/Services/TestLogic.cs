@@ -8,12 +8,21 @@ namespace QuizCards.Server.Services;
 public static class TestLogic
 {
     /// <summary>Перевіряє дані з редактора. Повертає текст помилки або null, якщо все гаразд.</summary>
-    public static string? Validate(TestEditDto d)
+    public static string? Validate(TestEditDto d, bool hasPassword = false)
     {
         if (string.IsNullOrWhiteSpace(d.Title)) return "Вкажіть назву тесту.";
+        if (string.IsNullOrWhiteSpace(d.Description)) return "Додайте опис тесту.";
+        if (string.IsNullOrWhiteSpace(d.Topic)) return "Оберіть тему тесту.";
+        if (d.Description.Trim().Length > Limits.Description) return $"Опис не може бути довшим за {Limits.Description} символів.";
         if (d.Questions.Count == 0) return "Додайте хоча б одне запитання.";
-        if (d.TimeLimitMinutes is <= 0) return "Обмеження часу має бути більшим за 0.";
+        if (d.TimeLimitSeconds is <= 0) return "Обмеження часу має бути більшим за 0.";
         if (d.MaxAttempts is <= 0) return "Кількість спроб має бути більшою за 0.";
+        if (!VisibilityOptions.ForTests.Contains(d.Visibility)) return "Оберіть, хто бачить тест.";
+        if (d.Visibility == Visibility.Password)
+        {
+            if (string.IsNullOrWhiteSpace(d.Password) && !hasPassword) return "Встановіть пароль для приватного тесту.";
+            if (!string.IsNullOrWhiteSpace(d.Password) && d.Password.Trim().Length < 4) return "Пароль має містити щонайменше 4 символи.";
+        }
 
         for (int i = 0; i < d.Questions.Count; i++)
         {
@@ -53,7 +62,9 @@ public static class TestLogic
         t.Topic = Clean(d.Topic);
         t.CoverUrl = Clean(d.CoverUrl);
         t.Visibility = d.Visibility;
-        t.TimeLimitMinutes = d.TimeLimitMinutes;
+        if (d.Visibility != Visibility.Password) { t.PasswordHash = null; t.PasswordEncrypted = null; }
+        else if (!string.IsNullOrWhiteSpace(d.Password)) t.PasswordHash = PasswordHasher.Hash(d.Password.Trim());
+        t.TimeLimitSeconds = d.TimeLimitSeconds;
         t.MaxAttempts = d.MaxAttempts;
         t.ShuffleQuestions = d.ShuffleQuestions;
         t.ShuffleOptions = d.ShuffleOptions;
@@ -109,7 +120,8 @@ public static class TestLogic
         Topic = t.Topic,
         CoverUrl = t.CoverUrl,
         Visibility = t.Visibility,
-        TimeLimitMinutes = t.TimeLimitMinutes,
+        HasPassword = t.PasswordHash != null,
+        TimeLimitSeconds = t.TimeLimitSeconds,
         MaxAttempts = t.MaxAttempts,
         ShuffleQuestions = t.ShuffleQuestions,
         ShuffleOptions = t.ShuffleOptions,

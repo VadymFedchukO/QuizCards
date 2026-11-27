@@ -1,0 +1,57 @@
+@* Вибір теми зі списку; пункт «Інше…» відкриває поле для власної теми. *@
+
+<select id="@Id" value="@selected" @onchange="OnSelect">
+    <option value="">@EmptyLabel</option>
+    @foreach (var t in Topics.All)
+    {
+        <option value="@t">@t</option>
+    }
+    <option value="@OtherKey">@Topics.Other…</option>
+</select>
+@if (selected == OtherKey)
+{
+    <input type="text" style="margin-top:8px" placeholder="Введіть свою тему" maxlength="100"
+           value="@custom" @onchange="OnCustom" />
+}
+
+@code {
+    const string OtherKey = "__other__";
+
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+    [Parameter] public string EmptyLabel { get; set; } = "— Оберіть тему —";
+    [Parameter] public string? Id { get; set; }
+
+    string selected = "";
+    string custom = "";
+
+    protected override void OnParametersSet()
+    {
+        // Не збиваємо режим «Інше», поки користувач ще не ввів текст.
+        if (selected == OtherKey && string.IsNullOrWhiteSpace(Value)) return;
+
+        if (string.IsNullOrWhiteSpace(Value)) { selected = ""; custom = ""; }
+        else if (Topics.IsKnown(Value)) { selected = Topics.All.First(t => string.Equals(t, Value.Trim(), StringComparison.OrdinalIgnoreCase)); custom = ""; }
+        else { selected = OtherKey; custom = Value; }
+    }
+
+    async Task OnSelect(ChangeEventArgs e)
+    {
+        selected = e.Value?.ToString() ?? "";
+        if (selected == OtherKey)
+        {
+            custom = "";
+            await ValueChanged.InvokeAsync(null);
+        }
+        else
+        {
+            await ValueChanged.InvokeAsync(selected == "" ? null : selected);
+        }
+    }
+
+    async Task OnCustom(ChangeEventArgs e)
+    {
+        custom = e.Value?.ToString() ?? "";
+        await ValueChanged.InvokeAsync(string.IsNullOrWhiteSpace(custom) ? null : custom.Trim());
+    }
+}

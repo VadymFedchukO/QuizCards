@@ -28,8 +28,9 @@ public class AttemptService(AppDbContext db)
             await FinishAsync(current, test, AttemptStatus.Expired); // час вийшов, поки користувача не було
         }
 
-        int used = await db.Attempts.CountAsync(a => a.TestId == test.Id && a.UserId == userId);
-        if (test.MaxAttempts is int max && used >= max)
+        // Автор може проходити власний тест без обмеження спроб.
+        if (test.MaxAttempts is int max && test.AuthorId != userId
+            && await db.Attempts.CountAsync(a => a.TestId == test.Id && a.UserId == userId) >= max)
             return (null, $"Ви вже використали всі спроби ({max}).");
 
         var now = DateTimeOffset.UtcNow;
@@ -39,7 +40,7 @@ public class AttemptService(AppDbContext db)
             UserId = userId,
             ShuffleSeed = Random.Shared.Next(),
             StartedAt = now,
-            Deadline = test.TimeLimitMinutes is int min ? now.AddMinutes(min) : null,
+            Deadline = test.TimeLimitSeconds is int sec ? now.AddSeconds(sec) : null,
             MaxScore = test.Questions.Sum(q => q.Points)
         };
         db.Attempts.Add(attempt);

@@ -64,11 +64,18 @@ public class TestEditDto
     public string? Topic { get; set; }
     public string? CoverUrl { get; set; }
     public Visibility Visibility { get; set; } = Visibility.Private;
-    public int? TimeLimitMinutes { get; set; }
+    public int? TimeLimitSeconds { get; set; }
     public int? MaxAttempts { get; set; }
     public bool ShuffleQuestions { get; set; }
     public bool ShuffleOptions { get; set; }
     public bool ShowAnswers { get; set; } = true;
+
+    /// <summary>Новий пароль для режиму «Приватний». Порожньо — залишити попередній.</summary>
+    public string? Password { get; set; }
+
+    /// <summary>Чи вже встановлено пароль (лише для читання, сервер його не повертає).</summary>
+    public bool HasPassword { get; set; }
+
     public List<QuestionEditDto> Questions { get; set; } = new();
 }
 
@@ -126,11 +133,22 @@ public class TestSummaryDto
 public class TestDetailsDto : TestSummaryDto
 {
     public string AccessCode { get; set; } = "";
-    public int? TimeLimitMinutes { get; set; }
+    public int? TimeLimitSeconds { get; set; }
     public int? MaxAttempts { get; set; }
     public int AttemptsUsed { get; set; }
     public Guid? InProgressAttemptId { get; set; }
-    public Guid? DeckId { get; set; }
+
+    /// <summary>Лише для автора: чи встановлено пароль і сам пароль (null — збереженої копії немає).</summary>
+    public bool HasPassword { get; set; }
+    public string? Password { get; set; }
+
+    /// <summary>Тест «Приватний», і користувач ще не ввів пароль.</summary>
+    public bool Locked { get; set; }
+}
+
+public class UnlockDto
+{
+    public string Password { get; set; } = "";
 }
 
 // ---------- Проходження тесту ----------
@@ -221,6 +239,8 @@ public class HistoryItemDto
     public string Kind { get; set; } = "";
     public Guid ItemId { get; set; }
     public string Title { get; set; } = "";
+    /// <summary>Тема тесту або набору карток (може бути порожньою).</summary>
+    public string? Topic { get; set; }
     /// <summary>Для тесту — спроба (посилання на результат).</summary>
     public Guid? AttemptId { get; set; }
     public decimal Score { get; set; }
@@ -232,6 +252,10 @@ public class HistoryItemDto
     public bool Unfinished { get; set; }
     public int AnsweredCount { get; set; }
     public int QuestionCount { get; set; }
+    /// <summary>Для завершеного тесту — скільки відповідей правильні.</summary>
+    public int CorrectCount { get; set; }
+    /// <summary>Для тесту — коли розпочато спробу (разом з Date дає час проходження).</summary>
+    public DateTimeOffset? StartedAt { get; set; }
     public DateTimeOffset Date { get; set; }
 }
 
@@ -339,13 +363,11 @@ public record ReviewResultDto(int IntervalDays, DateTimeOffset DueAt);
 public class HomeDto
 {
     public string DisplayName { get; set; } = "";
-    public int DueCards { get; set; }
 
     // Загальна статистика платформи
     public int PublicTests { get; set; }
-    public int PublicDecks { get; set; }
     public int PublicCards { get; set; }
-    public int OnlineUsers { get; set; }
+    public int UsersToday { get; set; }
 
     public List<TestSummaryDto> RecentTests { get; set; } = new();
     public List<DeckSummaryDto> RecentDecks { get; set; } = new();

@@ -1,67 +1,18 @@
-@page "/"
+﻿@page "/"
 @inject ApiClient Api
 @inject NavigationManager Nav
+@inject IJSRuntime JS
+@implements IDisposable
 
 <PageTitle>Головна — QuizCards</PageTitle>
 
-@* Верхній рядок: пошук, фільтри та вхід у тест за кодом *@
+@* Верхній рядок: привітання та вхід у тест за кодом *@
 <div class="home-toolbar">
-    <div class="search-group">
-    <form class="searchbar" @onsubmit="SubmitSearch">
-        <input type="search" placeholder="Назва, тема чи категорія — напр. «історія» або «англійська»" aria-label="Пошук"
-               @bind="draftQuery" @ref="searchInput" />
-        <button type="submit" class="searchbar-submit">
-            <Icon Name="search" />
-            <span>Пошук</span>
-        </button>
-    </form>
-
-    <div class="filter-wrap">
-        <button type="button" class="btn filter-btn @(ActiveFilters > 0 ? "on" : "")" @onclick="ToggleFilters"
-                title="Фільтри" aria-label="Фільтри"
-                aria-haspopup="dialog" aria-expanded="@(filtersOpen ? "true" : "false")">
-            <Icon Name="filter" />
-            @if (ActiveFilters > 0) { <span class="filter-count">@ActiveFilters</span> }
-        </button>
-
-        @if (filtersOpen)
-        {
-            <div class="popover-backdrop" @onclick="CloseFilters"></div>
-            <div class="filter-panel" role="dialog" aria-label="Фільтри пошуку">
-                <label>Тип</label>
-                <div class="segmented">
-                    <button type="button" class="@(draftKind == "all" ? "on" : "")" @onclick='() => draftKind = "all"'>Усе</button>
-                    <button type="button" class="@(draftKind == "tests" ? "on" : "")" @onclick='() => draftKind = "tests"'>Тести</button>
-                    <button type="button" class="@(draftKind == "decks" ? "on" : "")" @onclick='() => draftKind = "decks"'>Картки</button>
-                </div>
-
-                <div class="field">
-                    <label for="f-topic">Тема</label>
-                    <input id="f-topic" type="text" placeholder="Наприклад, Історія" @bind="draftTopic" />
-                </div>
-
-                <div class="field">
-                    <label for="f-min">Не менше запитань / карток</label>
-                    <input id="f-min" type="number" min="0" @bind="draftMin" />
-                </div>
-
-                <div class="field">
-                    <label for="f-sort">Сортування</label>
-                    <select id="f-sort" @bind="draftSort">
-                        <option value="new">Спершу нові</option>
-                        <option value="old">Спершу старі</option>
-                    </select>
-                </div>
-
-                <div class="row between">
-                    <button type="button" class="btn" @onclick="ResetFilters">Скинути</button>
-                    <button type="button" class="btn primary" @onclick="SubmitSearch">Застосувати</button>
-                </div>
-            </div>
-        }
-    </div>
-
-    </div>
+    @if (home is not null)
+    {
+        <h1>@(string.IsNullOrWhiteSpace(home.DisplayName) ? "Раді вас бачити!" : $"Раді вас бачити, {home.DisplayName.Trim()}!")</h1>
+    }
+    else { <span></span> }
 
     <form class="code-join" @onsubmit="JoinByCode">
         <input type="text" placeholder="Код тесту" maxlength="6" aria-label="Код тесту" @bind="code" />
@@ -71,49 +22,14 @@
 
 <ErrorAlert @bind-Message="codeError" />
 
-@if (IsSearching)
+<ErrorAlert Message="@error" />
+
+@if (home is null)
 {
-    <div class="row between search-head">
-        <h1>Результати пошуку</h1>
-        <a class="btn" href="/">Скинути пошук</a>
-    </div>
-
-    <ErrorAlert Message="@searchError" />
-
-    @if (result is null)
-    {
-        if (searchError is null) { <Loading /> }
-    }
-    else
-    {
-        @if (result.Tests.Count == 0 && result.Decks.Count == 0)
-        {
-            <p class="muted">Нічого не знайдено. Спробуйте інший запит або послабте фільтри.</p>
-        }
-        @if (result.Tests.Count > 0)
-        {
-            <h2>Тести (@result.Tests.Count)</h2>
-            <div class="grid">@foreach (var t in result.Tests) { <TestCard Test="t" /> }</div>
-        }
-        @if (result.Decks.Count > 0)
-        {
-            <h2>Набори карток (@result.Decks.Count)</h2>
-            <div class="grid">@foreach (var d in result.Decks) { <DeckCard Deck="d" /> }</div>
-        }
-    }
+    if (error is null) { <Loading /> }
 }
 else
 {
-    <ErrorAlert Message="@error" />
-
-    @if (home is null)
-    {
-        if (error is null) { <Loading /> }
-    }
-    else
-    {
-        <h1>Раді вас бачити, @home.DisplayName</h1>
-
         @* Загальна статистика платформи (особиста буде в профілі) *@
         <p class="stats-caption muted">Зараз на платформі</p>
         <div class="stats stats-center">
@@ -129,8 +45,8 @@ else
             </div>
             <div class="stat">
                 <span class="stat-bg bg-users"><span class="i1"><Icon Name="users" /></span></span>
-                <b><span class="online-dot" aria-hidden="true"></span>@home.OnlineUsers</b>
-                <span class="muted">@Plural(home.OnlineUsers, "користувач онлайн", "користувачі онлайн", "користувачів онлайн")</span>
+                <b>@home.UsersToday</b>
+                <span class="muted">@Plural(home.UsersToday, "користувач", "користувачі", "користувачів") за сьогодні</span>
             </div>
         </div>
 
@@ -139,7 +55,7 @@ else
         <div class="history-head">
             <h2>Історія</h2>
             <form class="history-code" @onsubmit="LoadHistory">
-                <input type="text" placeholder="Код або назва" aria-label="Код тесту або назва" @bind="hQuery" />
+                <input type="text" placeholder="Назва, тема, дата" aria-label="Пошук в історії: назва, тема або дата" @bind="hQuery" />
             </form>
             <div class="filter-wrap">
                 <button type="button" class="btn icon-btn @(HistoryFilterCount > 0 ? "on" : "")" @onclick="() => hFiltersOpen = !hFiltersOpen"
@@ -190,9 +106,11 @@ else
             </div>
         </div>
 
+        <ErrorAlert Message="@historyError" />
+
         @if (history is null)
         {
-            <Loading />
+            if (historyError is null) { <Loading /> }
         }
         else if (history.Count == 0)
         {
@@ -215,26 +133,51 @@ else
         else
         {
             <div class="history-list">
+                @* Рядок заголовків: підписує, які дані в кожній колонці *@
+                <div class="history-row history-header" aria-hidden="true">
+                    <span class="hh-center">Тип</span>
+                    <span>Назва</span>
+                    <span>Тема</span>
+                    <span class="hh-right">Результат</span>
+                    <span class="hh-right">%</span>
+                    <span class="hh-time">Час</span>
+                    <span class="hh-right">Дата</span>
+                </div>
                 @foreach (var h in history)
                 {
                     <a class="history-row @(h.Unfinished ? "unfinished" : "")" href="@HistoryLink(h)">
                         <span class="badge">@(h.Kind == "test" ? "Тест" : "Флеш")</span>
                         <span class="history-title">
-                            @h.Title
+                            <span class="history-name" title="@h.Title">@h.Title</span>
                             @if (h.Unfinished) { <span class="badge warn">Не завершено</span> }
                         </span>
+                        <span class="history-topic">
+                            <span class="discover-cat" style="--cat: @HistoryTopicColor(h.Topic)" title="@h.Topic">@(string.IsNullOrWhiteSpace(h.Topic) ? "Без теми" : h.Topic)</span>
+                        </span>
+                        @* Окремі комірки: правильні відповіді, відсоток, час проходження, дата — кожна у своїй колонці *@
                         <span class="history-detail">
                             @if (h.Unfinished)
                             {
-                                <text>@h.AnsweredCount з @h.QuestionCount · <b class="continue">Продовжити →</b></text>
+                                <text>@h.AnsweredCount з @h.QuestionCount</text>
                             }
                             else if (h.Kind == "test")
                             {
-                                <text>@h.Score.ToString("0.##") / @h.MaxScore.ToString("0.##") · <b>@h.Percent %</b></text>
+                                <span title="Правильні відповіді">@h.CorrectCount / @h.QuestionCount</span>
                             }
                             else
                             {
                                 <text>@h.CardsReviewed @Plural(h.CardsReviewed, "картка", "картки", "карток")</text>
+                            }
+                        </span>
+                        <span class="history-percent">
+                            @if (h.Kind == "test" && !h.Unfinished) { <b>@CorrectPercent(h) %</b> }
+                        </span>
+                        <span class="history-time">
+                            @if (h.Unfinished) { <b class="continue">Продовжити →</b> }
+                            else if (h.Kind == "test" && h.StartedAt is { } started)
+                            {
+                                <span class="history-clock"><Icon Name="clock" /></span>
+                                <span title="Час проходження">@FormatDuration(h.Date - started)</span>
                             }
                         </span>
                         <span class="muted">@h.Date.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</span>
@@ -244,33 +187,134 @@ else
         }
         </section>
 
-        @* Сітка випадкових публічних матеріалів усіх тем; під кожною карткою — її тема *@
-        @if (discover is not null && discover.Items.Count > 0)
-        {
-            <section class="discover">
-                <div class="row between discover-head">
-                    <h2>Може вас зацікавити</h2>
-                    <button type="button" class="btn" @onclick="LoadDiscover" title="Показати інші">
-                        <Icon Name="refresh" /> Інші
-                    </button>
-                </div>
+        @* Рекомендації: випадкові публічні матеріали. Пошук над сіткою лише підміняє її вміст результатами *@
+        <section class="discover">
+            <div class="row discover-head">
+                <div class="search-group">
+                    <form class="searchbar" @onsubmit="SubmitSearch">
+                        <input type="search" placeholder="Назва, тема чи категорія — напр. «історія» або «англійська»" aria-label="Пошук"
+                               @bind="draftQuery" @bind:event="oninput" @bind:after="QueryTyped" @ref="searchInput" />
+                        <button type="submit" class="searchbar-submit">
+                            <Icon Name="search" />
+                            <span>Пошук</span>
+                        </button>
+                    </form>
 
-                <div class="discover-panel">
-                    <div class="discover-grid">
-                        @foreach (var item in discover.Items)
+                    <div class="filter-wrap">
+                        <button type="button" class="btn filter-btn @(ActiveFilters > 0 ? "on" : "")" @onclick="ToggleFilters"
+                                title="Фільтри" aria-label="Фільтри"
+                                aria-haspopup="dialog" aria-expanded="@(filtersOpen ? "true" : "false")">
+                            <Icon Name="filter" />
+                            @if (ActiveFilters > 0) { <span class="filter-count">@ActiveFilters</span> }
+                        </button>
+
+                        @if (filtersOpen)
                         {
-                            var topic = item.Test?.Topic ?? item.Deck?.Topic;
-                            <div class="discover-item" @key="(object?)item.Test?.Id ?? item.Deck?.Id">
-                                @if (item.Test is not null) { <TestCard Test="item.Test" ShowTopic="false" /> }
-                                else if (item.Deck is not null) { <DeckCard Deck="item.Deck" ShowTopic="false" /> }
-                                <span class="discover-cat" style="--cat: @TopicColor(topic)">@(string.IsNullOrWhiteSpace(topic) ? "Без категорії" : topic)</span>
+                            <div class="popover-backdrop" @onclick="CloseFilters"></div>
+                            <div class="filter-panel" role="dialog" aria-label="Фільтри пошуку">
+                                <label>Тип</label>
+                                <div class="segmented">
+                                    <button type="button" class="@(draftKind == "all" ? "on" : "")" @onclick='() => SetSearchKind("all")'>Усе</button>
+                                    <button type="button" class="@(draftKind == "tests" ? "on" : "")" @onclick='() => SetSearchKind("tests")'>Тести</button>
+                                    <button type="button" class="@(draftKind == "decks" ? "on" : "")" @onclick='() => SetSearchKind("decks")'>Картки</button>
+                                </div>
+
+                                <label>Показати</label>
+                                <div class="segmented">
+                                    <button type="button" class="@(!draftSaved ? "on" : "")" @onclick="() => SetSaved(false)">Усі</button>
+                                    <button type="button" class="@(draftSaved ? "on" : "")" @onclick="() => SetSaved(true)">
+                                        <Icon Name="heart" /> Вподобані
+                                    </button>
+                                </div>
+
+                                <div class="field">
+                                    <label for="f-topic">Тема</label>
+                                    <TopicPicker Id="f-topic" EmptyLabel="Усі теми" @bind-Value="draftTopic" @bind-Value:after="ApplyFilters" />
+                                </div>
+
+                                <div class="field">
+                                    <label for="f-min">Не менше запитань / карток</label>
+                                    <input id="f-min" type="number" min="0" @bind="draftMin" @bind:after="ApplyFilters" />
+                                </div>
+
+                                <div class="field">
+                                    <label for="f-sort">Сортування</label>
+                                    <select id="f-sort" @bind="draftSort" @bind:after="ApplyFilters">
+                                        <option value="new">Спершу нові</option>
+                                        <option value="old">Спершу старі</option>
+                                    </select>
+                                </div>
+
+                                <button type="button" class="btn full" @onclick="ResetFilters">Скинути фільтри</button>
                             </div>
                         }
                     </div>
                 </div>
-            </section>
-        }
-    }
+            </div>
+
+            <ErrorAlert Message="@searchError" />
+
+            <div class="discover-panel">
+                @if (IsSearching && result is null)
+                {
+                    if (searchError is null) { <Loading /> }
+                }
+                else if (PanelItems.Count == 0)
+                {
+                    <p class="muted discover-empty">
+                        @(IsSearching ? "Нічого не знайдено. Спробуйте інший запит або послабте фільтри." : "Поки що немає публічних матеріалів.")
+                    </p>
+                }
+                else
+                {
+                    <div class="discover-grid @(DiscoverPages > 1 ? "fixed" : "")">
+                        @foreach (var item in DiscoverPageItems)
+                        {
+                            var topic = item.Test?.Topic ?? item.Deck?.Topic;
+                            <div class="discover-item" @key="(object?)item.Test?.Id ?? item.Deck?.Id">
+                                @if (item.Test is not null)
+                                {
+                                    <TestCard Test="item.Test" ShowTopic="false">
+                                        <span class="discover-cat" style="--cat: @TopicColor(topic)">@(string.IsNullOrWhiteSpace(topic) ? "Без категорії" : topic)</span>
+                                    </TestCard>
+                                }
+                                else if (item.Deck is not null)
+                                {
+                                    <DeckCard Deck="item.Deck" ShowTopic="false">
+                                        <span class="discover-cat" style="--cat: @TopicColor(topic)">@(string.IsNullOrWhiteSpace(topic) ? "Без категорії" : topic)</span>
+                                    </DeckCard>
+                                }
+                            </div>
+                        }
+                        @* Коли сторінок кілька, неповну останню доповнюємо порожніми клітинками — блок не змінює розміру *@
+                        @if (DiscoverPages > 1)
+                        {
+                            for (var i = DiscoverPageItems.Count(); i < DiscoverPageSize; i++)
+                            {
+                                <div class="discover-item discover-filler" aria-hidden="true"></div>
+                            }
+                        }
+                    </div>
+
+                    @if (DiscoverPages > 1)
+                    {
+                        <nav class="pager" aria-label="Сторінки">
+                            <button type="button" class="pager-btn" disabled="@(discoverPage == 1)"
+                                    @onclick="() => GoToPage(discoverPage - 1)" aria-label="Попередня сторінка">‹</button>
+                            @for (var p = 1; p <= DiscoverPages; p++)
+                            {
+                                var num = p;
+                                <button type="button" class="pager-btn @(num == discoverPage ? "on" : "")"
+                                        aria-current="@(num == discoverPage ? "page" : null)"
+                                        @onclick="() => GoToPage(num)">@num</button>
+                            }
+                            <button type="button" class="pager-btn" disabled="@(discoverPage == DiscoverPages)"
+                                    @onclick="() => GoToPage(discoverPage + 1)" aria-label="Наступна сторінка">›</button>
+                        </nav>
+                    }
+                }
+            </div>
+        </section>
 }
 
 @code {
@@ -280,32 +324,39 @@ else
     [SupplyParameterFromQuery(Name = "topic")] public string? Topic { get; set; }
     [SupplyParameterFromQuery(Name = "min")] public int? Min { get; set; }
     [SupplyParameterFromQuery(Name = "sort")] public string? Sort { get; set; }
+    [SupplyParameterFromQuery(Name = "saved")] public bool? Saved { get; set; }
 
     HomeDto? home;
     SearchResultDto? result;
     string? error, searchError, codeError, code;
 
     // Чернетка: те, що користувач уже ввів, але ще не застосував.
-    string draftQuery = "", draftKind = "all", draftTopic = "", draftSort = "new";
+    string draftQuery = "", draftKind = "all", draftSort = "new";
+    string? draftTopic = "";
     int draftMin;
-    bool filtersOpen;
+    bool draftSaved, filtersOpen;
 
     bool IsSearching => !string.IsNullOrWhiteSpace(Q) || !string.IsNullOrWhiteSpace(Topic)
-                        || Kind is "tests" or "decks" || Min > 0 || Sort == "old";
+                        || Kind is "tests" or "decks" || Min > 0 || Sort == "old" || Saved == true;
 
     int ActiveFilters => (Kind is "tests" or "decks" ? 1 : 0) + (string.IsNullOrWhiteSpace(Topic) ? 0 : 1)
-                         + (Min > 0 ? 1 : 0) + (Sort == "old" ? 1 : 0);
+                         + (Min > 0 ? 1 : 0) + (Sort == "old" ? 1 : 0) + (Saved == true ? 1 : 0);
 
     protected override async Task OnParametersSetAsync()
     {
-        draftQuery = Q ?? "";
+        // Якщо адресу змінив наш же живий пошук, текст у полі не чіпаємо: користувач міг уже дописати
+        // ще кілька літер або пробіл у кінці. Інакше (кнопка «Назад», посилання) — беремо запит з адреси.
+        if (pushedQuery is null || (Q ?? "") != pushedQuery) draftQuery = Q ?? "";
+        pushedQuery = null;
         draftKind = Kind is "tests" or "decks" ? Kind : "all";
         draftTopic = Topic ?? "";
         draftMin = Math.Max(0, Min ?? 0);
         draftSort = Sort == "old" ? "old" : "new";
+        draftSaved = Saved == true;
 
+        if (home is null) await LoadHome();
         if (IsSearching) await RunSearch();
-        else if (home is null) await LoadHome();
+        else { result = null; searchError = null; discoverPage = 1; }
     }
 
     async Task LoadHome()
@@ -318,10 +369,33 @@ else
     // ---------- Випадкові публічні матеріали ----------
     DiscoverDto? discover;
 
+    // Сторінки по 20 карток (сітка 5×4); під сіткою — номери сторінок, скільки їх набралося.
+    const int DiscoverPageSize = 20;
+    int discoverPage = 1;
+    int DiscoverPages => (PanelItems.Count + DiscoverPageSize - 1) / DiscoverPageSize;
+    IEnumerable<DiscoverItemDto> DiscoverPageItems =>
+        PanelItems.Skip((discoverPage - 1) * DiscoverPageSize).Take(DiscoverPageSize);
+
+    // Що показує сітка: під час пошуку — його результати (тести, потім набори), інакше — рекомендації.
+    List<DiscoverItemDto> PanelItems =>
+        IsSearching
+            ? result is null ? [] : [.. result.Tests.Select(t => new DiscoverItemDto { Test = t }),
+                                     .. result.Decks.Select(d => new DiscoverItemDto { Deck = d })]
+            : discover?.Items ?? [];
+
+    // Перемикання сторінки сітки: екран не прокручується — запам'ятовуємо позицію і повертаємо її після рендеру.
+    async Task GoToPage(int page)
+    {
+        page = Math.Clamp(page, 1, Math.Max(1, DiscoverPages));
+        if (page == discoverPage) return;
+        await KeepScroll();
+        discoverPage = page;
+    }
+
     async Task LoadDiscover()
     {
         // Помилка тут не критична: ряди просто не з'являться, решта головної працює.
-        try { discover = await Api.GetAsync<DiscoverDto>("api/discover"); }
+        try { discover = await Api.GetAsync<DiscoverDto>("api/discover"); discoverPage = 1; }
         catch (ApiException) { }
     }
 
@@ -330,8 +404,8 @@ else
     static readonly string[] TopicPalette = ["#2f6fed", "#7c4dff", "#0f9d76", "#e8710a", "#d81b60", "#0b8bb5", "#8d6e00", "#6d4c41"];
     string TopicColor(string? topic)
     {
-        if (string.IsNullOrWhiteSpace(topic) || discover is null) return "#8a919c";
-        var topics = discover.Items.Select(i => i.Test?.Topic ?? i.Deck?.Topic)
+        if (string.IsNullOrWhiteSpace(topic)) return "#8a919c";
+        var topics = PanelItems.Select(i => i.Test?.Topic ?? i.Deck?.Topic)
             .Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => t!.Trim().ToLowerInvariant())
             .Distinct().Order().ToList();
         var index = topics.IndexOf(topic.Trim().ToLowerInvariant());
@@ -340,6 +414,7 @@ else
 
     // ---------- Історія ----------
     List<HistoryItemDto>? history;
+    string? historyError;
     string hKind = "all", hSort = "new", hQuery = "", hStatus = "all";
     int hDays;
 
@@ -347,15 +422,41 @@ else
 
     async Task LoadHistory()
     {
+        // Помилка показується в самому блоці історії, решта головної працює.
+        historyError = null;
         try
         {
             history = await Api.GetAsync<List<HistoryItemDto>>(
-                $"api/history?kind={hKind}&days={hDays}&sort={hSort}&status={hStatus}&q={Uri.EscapeDataString(hQuery.Trim())}");
+                $"api/history?kind={hKind}&days={hDays}&sort={hSort}&status={hStatus}&q={Uri.EscapeDataString(hQuery.Trim())}" +
+                $"&tz={(int)DateTimeOffset.Now.Offset.TotalMinutes}");
         }
-        catch (ApiException ex) { error = ex.Message; }
+        catch (ApiException ex) { historyError = ex.Message; }
     }
 
     Task SetKind(string kind) { hKind = kind; return LoadHistory(); }
+
+    static int CorrectPercent(HistoryItemDto h) =>
+        h.QuestionCount == 0 ? 0 : (int)Math.Round(h.CorrectCount * 100.0 / h.QuestionCount);
+
+    // 45 с, 3:07, 1:02:15
+    static string FormatDuration(TimeSpan t)
+    {
+        if (t < TimeSpan.Zero) t = TimeSpan.Zero;
+        if (t.TotalHours >= 1) return $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}";
+        if (t.TotalMinutes >= 1) return $"{t.Minutes}:{t.Seconds:00}";
+        return $"{t.Seconds} с";
+    }
+
+    // Колір теми в історії — так само, як у сітці: теми списку за абеткою, кожній свій колір.
+    string HistoryTopicColor(string? topic)
+    {
+        if (string.IsNullOrWhiteSpace(topic)) return "#8a919c";
+        var topics = (history ?? []).Select(h => h.Topic)
+            .Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => t!.Trim().ToLowerInvariant())
+            .Distinct().Order().ToList();
+        var index = topics.IndexOf(topic.Trim().ToLowerInvariant());
+        return TopicPalette[Math.Max(0, index) % TopicPalette.Length];
+    }
     bool hFiltersOpen;
     int HistoryFilterCount => (hKind != "all" ? 1 : 0) + (hDays > 0 ? 1 : 0) + (hSort != "new" ? 1 : 0) + (hStatus != "all" ? 1 : 0);
     Task SetStatus(string status) { hStatus = status; return LoadHistory(); }
@@ -378,29 +479,93 @@ else
 
     async Task RunSearch()
     {
+        // Попередні результати лишаються на місці, поки не прийдуть нові, — сітка не «блимає».
+        // Запит беремо з адреси, а не з поля: поки йде пошук, користувач може друкувати далі.
+        // Номер запиту відкидає застарілі відповіді, що прийшли пізніше за новіші.
+        var version = ++searchVersion;
         searchError = null;
-        result = null;
         try
         {
-            var url = $"api/search?q={Uri.EscapeDataString(draftQuery)}&kind={draftKind}" +
-                      $"&minQuestions={draftMin}&sort={draftSort}&topic={Uri.EscapeDataString(draftTopic)}";
-            result = await Api.GetAsync<SearchResultDto>(url);
+            var url = $"api/search?q={Uri.EscapeDataString(Q ?? "")}&kind={draftKind}" +
+                      $"&minQuestions={draftMin}&sort={draftSort}&topic={Uri.EscapeDataString(draftTopic ?? "")}&saved={(draftSaved ? "true" : "false")}";
+            var found = await Api.GetAsync<SearchResultDto>(url);
+            if (version != searchVersion) return;
+            result = found;
+            discoverPage = 1;
         }
-        catch (ApiException ex) { searchError = ex.Message; }
+        catch (ApiException ex) { if (version == searchVersion) searchError = ex.Message; }
     }
 
-    void SubmitSearch()
+    int searchVersion;
+
+    // ---------- Живий пошук: результати оновлюються, коли користувач перестає друкувати ----------
+    const int TypingPauseMs = 400;
+    CancellationTokenSource? typingCts;
+    string? pushedQuery;
+
+    async Task QueryTyped()
     {
+        typingCts?.Cancel();
+        var cts = typingCts = new CancellationTokenSource();
+        try { await Task.Delay(TypingPauseMs, cts.Token); }
+        catch (TaskCanceledException) { return; }
+
+        // Той самий запит, що вже в адресі (напр., додали пробіл) — нічого не робимо.
+        var trimmed = draftQuery.Trim();
+        if (trimmed == (Q ?? "").Trim()) return;
+        await NavigateSearch(replace: true);
+    }
+
+    public void Dispose() => typingCts?.Cancel();
+
+    // Пошук змінює адресу, а після переходу браузер прокручує сторінку вгору.
+    // Запам'ятовуємо позицію і повертаємо її, коли сітка оновиться, — користувач лишається біля блоку.
+    double? keepScroll;
+
+    async Task KeepScroll()
+    {
+        try { keepScroll = await JS.InvokeAsync<double>("eval", "window.scrollY"); } catch (JSException) { }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (keepScroll is { } y && (!IsSearching || result is not null || searchError is not null))
+        {
+            keepScroll = null;
+            await JS.InvokeVoidAsync("scrollTo", 0, y);
+        }
+    }
+
+    // Пошук із рядка закриває панель; зміна фільтра застосовується одразу, панель лишається відкритою.
+    Task SubmitSearch()
+    {
+        typingCts?.Cancel();
         filtersOpen = false;
+        return ApplyFilters();
+    }
+
+    Task SetSearchKind(string kind) { draftKind = kind; return ApplyFilters(); }
+    Task SetSaved(bool saved) { draftSaved = saved; return ApplyFilters(); }
+
+    // replace: живий пошук не засмічує історію браузера кожною паузою під час друку.
+    Task ApplyFilters() => NavigateSearch(replace: false);
+
+    async Task NavigateSearch(bool replace)
+    {
+        if (draftMin < 0) draftMin = 0;
+        await KeepScroll();
+        var q = string.IsNullOrWhiteSpace(draftQuery) ? null : draftQuery.Trim();
+        pushedQuery = q ?? "";
         var url = Nav.GetUriWithQueryParameters("/", new Dictionary<string, object?>
         {
-            ["q"] = string.IsNullOrWhiteSpace(draftQuery) ? null : draftQuery.Trim(),
+            ["q"] = q,
             ["kind"] = draftKind == "all" ? null : draftKind,
             ["topic"] = string.IsNullOrWhiteSpace(draftTopic) ? null : draftTopic.Trim(),
             ["min"] = draftMin > 0 ? draftMin : null,
-            ["sort"] = draftSort == "new" ? null : draftSort
+            ["sort"] = draftSort == "new" ? null : draftSort,
+            ["saved"] = draftSaved ? true : null
         });
-        Nav.NavigateTo(url);
+        Nav.NavigateTo(url, replace: replace);
     }
 
     // Кнопка «Знайти тест» у порожній історії ставить курсор у рядок пошуку.
@@ -411,13 +576,14 @@ else
     void CloseFilters() => filtersOpen = false;
 
     // Скидає фільтри й одразу оновлює результати (текст пошуку лишається).
-    void ResetFilters()
+    Task ResetFilters()
     {
         draftKind = "all";
         draftTopic = "";
         draftMin = 0;
         draftSort = "new";
-        SubmitSearch();
+        draftSaved = false;
+        return ApplyFilters();
     }
 
     // Українські форми множини: 1 тест, 2 тести, 5 тестів.

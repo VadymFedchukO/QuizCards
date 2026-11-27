@@ -5,6 +5,7 @@
 
 <PageTitle>@(Id is null ? "Новий тест" : "Редагування тесту") — QuizCards</PageTitle>
 
+<div class="editor-page">
 <h1>@(Id is null ? "Новий тест" : "Редагування тесту")</h1>
 
 @if (test is null)
@@ -14,47 +15,60 @@
 }
 else
 {
-    @* ---------- Загальні налаштування ---------- *@
-    <div class="box">
-        <div class="field">
-            <label>Назва *</label>
-            <input type="text" @bind="test.Title" />
-        </div>
-        <div class="field">
-            <label>Опис</label>
-            <textarea @bind="test.Description"></textarea>
-        </div>
-        <div class="fields-2">
-            <div class="field">
-                <label>Тема</label>
-                <input type="text" @bind="test.Topic" placeholder="Наприклад, Історія України" />
+    @* ---------- Загальні налаштування (вигляд як у картки тесту) ---------- *@
+    <div class="box test-hero test-hero-form">
+        <div class="test-hero-main">
+            <div class="test-hero-side">
+                <ImagePicker @bind-Url="test.CoverUrl" Cover="true" />
+                <div class="stack test-hero-checks">
+                    <label class="check"><input type="checkbox" @bind="test.ShuffleQuestions" /> Перемішувати запитання</label>
+                    <label class="check"><input type="checkbox" @bind="test.ShuffleOptions" /> Перемішувати варіанти відповідей</label>
+                    <label class="check"><input type="checkbox" @bind="test.ShowAnswers" /> Показувати правильні відповіді після проходження</label>
+                </div>
             </div>
-            <div class="field">
-                <label>Хто бачить тест</label>
-                <select @bind="test.Visibility">
-                    @foreach (var v in Enum.GetValues<Visibility>())
+
+            <div class="test-hero-info">
+                <input type="text" class="test-hero-title-input" placeholder="Назва тесту *" aria-label="Назва тесту" required @bind="test.Title" />
+                <div class="desc-field">
+                    <textarea class="test-hero-desc-input" placeholder="Опис *" aria-label="Опис" required
+                              maxlength="@Limits.Description" @bind="test.Description" @bind:event="oninput"></textarea>
+                    <span class="desc-counter muted">@(test.Description?.Length ?? 0) / @Limits.Description</span>
+                </div>
+
+                <div class="test-hero-form-rows">
+                    <label for="tf-topic">Тема: *</label>
+                    <div id="tf-topic"><TopicPicker @bind-Value="test.Topic" /></div>
+
+                    <label>Тривалість:</label>
+                    <div>
+                        <DurationPicker @bind-Value="test.TimeLimitSeconds" />
+                    </div>
+
+                    <label for="tf-attempts">Кіл. спроб:</label>
+                    <div>
+                        <input id="tf-attempts" type="number" min="1" placeholder="без обмеження" class="tf-attempts" @bind="test.MaxAttempts" />
+                    </div>
+
+                    <label for="tf-visibility">Статус:</label>
+                    <div>
+                        <select id="tf-visibility" @bind="test.Visibility">
+                            @foreach (var v in VisibilityOptions.ForTests)
+                            {
+                                <option value="@v">@Names.Of(v)</option>
+                            }
+                        </select>
+                    </div>
+
+                    @if (test.Visibility == Visibility.Password)
                     {
-                        <option value="@v">@Names.Of(v)</option>
+                        <label for="tf-password">Пароль:@(test.HasPassword ? "" : " *")</label>
+                        <div>
+                            <PasswordInput Id="tf-password" Autocomplete="new-password" ShowLock="false" @bind-Value="password"
+                                           Placeholder="@(test.HasPassword ? "" : "Щонайменше 4 символи")" />
+                        </div>
                     }
-                </select>
+                </div>
             </div>
-            <div class="field">
-                <label>Обмеження часу, хв (порожньо — без обмеження)</label>
-                <input type="number" min="1" @bind="test.TimeLimitMinutes" />
-            </div>
-            <div class="field">
-                <label>Кількість спроб (порожньо — без обмеження)</label>
-                <input type="number" min="1" @bind="test.MaxAttempts" />
-            </div>
-        </div>
-        <div class="stack" style="margin-bottom:14px">
-            <label class="check"><input type="checkbox" @bind="test.ShuffleQuestions" /> Перемішувати запитання</label>
-            <label class="check"><input type="checkbox" @bind="test.ShuffleOptions" /> Перемішувати варіанти відповідей</label>
-            <label class="check"><input type="checkbox" @bind="test.ShowAnswers" /> Показувати правильні відповіді після проходження</label>
-        </div>
-        <div class="field">
-            <label>Обкладинка</label>
-            <ImagePicker @bind-Url="test.CoverUrl" />
         </div>
     </div>
 
@@ -119,11 +133,13 @@ else
         <ErrorAlert @bind-Message="error" />
     </div>
 }
+</div>
 
 @code {
     [Parameter] public Guid? Id { get; set; }
 
     TestEditDto? test;
+    string password = ""; // новий пароль для «Приватного» тесту
     string? error;
     bool busy;
 
@@ -188,6 +204,8 @@ else
         // Порожні рядки варіантів просто не надсилаємо (крім пропусків — там кожне поле має значення).
         foreach (var q in test!.Questions.Where(q => q.Type != QuestionType.FillBlanks))
             q.Options.RemoveAll(o => string.IsNullOrWhiteSpace(o.Text) && string.IsNullOrWhiteSpace(o.MatchText));
+
+        test.Password = test.Visibility == Visibility.Password && !string.IsNullOrWhiteSpace(password) ? password : null;
 
         busy = true;
         try

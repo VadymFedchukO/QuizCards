@@ -16,6 +16,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Card> Cards => Set<Card>();
     public DbSet<CardProgress> CardProgress => Set<CardProgress>();
     public DbSet<SavedItem> SavedItems => Set<SavedItem>();
+    public DbSet<TestAccess> TestAccesses => Set<TestAccess>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
     {
@@ -78,6 +79,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasOne(p => p.Card).WithMany().HasForeignKey(p => p.CardId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<Profile>().WithMany().HasForeignKey(p => p.UserId);
             e.HasIndex(p => new { p.UserId, p.DueAt });
+        });
+
+        b.Entity<TestAccess>(e =>
+        {
+            e.HasKey(a => new { a.UserId, a.TestId });
+            e.HasOne<Test>().WithMany().HasForeignKey(a => a.TestId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Profile>().WithMany().HasForeignKey(a => a.UserId);
         });
 
         b.Entity<SavedItem>(e =>

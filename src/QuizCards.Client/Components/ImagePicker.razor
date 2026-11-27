@@ -1,6 +1,33 @@
 @inject ApiClient Api
 
 @* Вибір зображення: завантажує файл на сервер і повертає його адресу через Url / UrlChanged. *@
+@if (Cover)
+{
+    @* Великий блок обкладинки (редактор тесту): клік по порожньому блоку відкриває вибір файлу. *@
+    <div class="cover-picker">
+        @if (!string.IsNullOrEmpty(Url))
+        {
+            <img class="test-hero-cover" src="@Url" alt="" />
+            <div class="row cover-picker-actions">
+                <label class="btn small">Змінити<InputFile class="visually-hidden" accept="image/png,image/jpeg,image/webp,image/gif" OnChange="Upload" disabled="@uploading" /></label>
+                <button type="button" class="btn small" @onclick="Remove">Прибрати</button>
+            </div>
+        }
+        else
+        {
+            <label class="test-hero-cover cover-picker-empty">
+                <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21" />
+                </svg>
+                <span>@(uploading ? "Завантаження…" : "Додати обкладинку")</span>
+                <InputFile class="visually-hidden" accept="image/png,image/jpeg,image/webp,image/gif" OnChange="Upload" disabled="@uploading" />
+            </label>
+        }
+        <ErrorAlert Message="@error" />
+    </div>
+}
+else
+{
 <div>
     @if (!string.IsNullOrEmpty(Url))
     {
@@ -14,9 +41,12 @@
     @if (uploading) { <span class="muted">Завантаження…</span> }
     <ErrorAlert Message="@error" />
 </div>
+}
 
 @code {
     [Parameter] public string? Url { get; set; }
+    /// <summary>Показати як великий блок обкладинки (3:2) замість маленької мініатюри.</summary>
+    [Parameter] public bool Cover { get; set; }
     [Parameter] public EventCallback<string?> UrlChanged { get; set; }
 
     bool uploading;

@@ -12,6 +12,9 @@ public class Profile
     public string Email { get; set; } = "";
     public string? AvatarUrl { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    /// <summary>Коли користувач востаннє заходив на сайт (для лічильника «користувачів за сьогодні»).</summary>
+    public DateTimeOffset? LastSeenAt { get; set; }
 }
 
 public class Test
@@ -27,7 +30,13 @@ public class Test
 
     /// <summary>Короткий код, за яким тест можна знайти (режим «За посиланням»).</summary>
     public string AccessCode { get; set; } = "";
-    public int? TimeLimitMinutes { get; set; }
+
+    /// <summary>Хеш пароля для режиму «Приватний» (PBKDF2), null — пароль не встановлено.</summary>
+    public string? PasswordHash { get; set; }
+
+    /// <summary>Той самий пароль, зашифрований Data Protection, — щоб показати його автору. null — копії немає.</summary>
+    public string? PasswordEncrypted { get; set; }
+    public int? TimeLimitSeconds { get; set; }
     public int? MaxAttempts { get; set; }
     public bool ShuffleQuestions { get; set; }
     public bool ShuffleOptions { get; set; }
@@ -139,6 +148,14 @@ public class CardProgress
     public int IntervalDays { get; set; }
     public DateTimeOffset DueAt { get; set; }
     public DateTimeOffset? LastReviewedAt { get; set; }
+}
+
+/// <summary>Користувач правильно ввів пароль до «Приватного» тесту.</summary>
+public class TestAccess
+{
+    public Guid UserId { get; set; }
+    public Guid TestId { get; set; }
+    public DateTimeOffset GrantedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
 /// <summary>Чужий тест або набір, збережений до власної бібліотеки.</summary>

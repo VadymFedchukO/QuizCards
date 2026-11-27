@@ -19,9 +19,26 @@ public enum QuestionType
 [JsonConverter(typeof(JsonStringEnumConverter<Visibility>))]
 public enum Visibility
 {
-    Private, // лише автор
-    Link,    // усі, хто має посилання або код
-    Public   // усі, видно в пошуку
+    Private,  // «Закритий»: лише автор
+    Link,     // «За посиланням»: усі, хто має посилання або код (лише для наборів карток)
+    Public,   // «Публічний»: усі, видно в пошуку
+    Password  // «Приватний»: за посиланням або кодом, але відкривається лише після введення пароля (для тестів)
+}
+
+public static class VisibilityOptions
+{
+    /// <summary>Варіанти, які можна обрати для тесту.</summary>
+    public static readonly Visibility[] ForTests = { Visibility.Private, Visibility.Password, Visibility.Public };
+
+    /// <summary>Варіанти, які можна обрати для набору карток.</summary>
+    public static readonly Visibility[] ForDecks = { Visibility.Private, Visibility.Link, Visibility.Public };
+}
+
+/// <summary>Обмеження довжини текстових полів (спільні для клієнта й сервера).</summary>
+public static class Limits
+{
+    /// <summary>Максимальна кількість символів в описі тесту або набору карток.</summary>
+    public const int Description = 500;
 }
 
 /// <summary>Стан спроби проходження тесту.</summary>
@@ -59,9 +76,10 @@ public static class Names
 
     public static string Of(Visibility visibility) => visibility switch
     {
-        Visibility.Private => "Лише я",
+        Visibility.Private => "Закритий",
         Visibility.Link => "За посиланням",
         Visibility.Public => "Публічний",
+        Visibility.Password => "Приватний",
         _ => visibility.ToString()
     };
 

@@ -188,7 +188,9 @@ public class DecksController(AppDbContext db) : ApiControllerBase
     static string? Validate(DeckEditDto d)
     {
         if (string.IsNullOrWhiteSpace(d.Title)) return "Вкажіть назву набору.";
+        if (d.Description?.Trim().Length > Limits.Description) return $"Опис не може бути довшим за {Limits.Description} символів.";
         if (d.Cards.Count == 0) return "Додайте хоча б одну картку.";
+        if (!VisibilityOptions.ForDecks.Contains(d.Visibility)) return "Оберіть, хто бачить набір.";
         for (int i = 0; i < d.Cards.Count; i++)
             if (string.IsNullOrWhiteSpace(d.Cards[i].Front) || string.IsNullOrWhiteSpace(d.Cards[i].Back))
                 return $"Картка {i + 1}: заповніть обидві сторони.";

@@ -87,19 +87,9 @@
 @code {
     bool createOpen;
 
-    // Раз на хвилину повідомляємо серверу, що вкладка відкрита (для лічильника «онлайн»).
-    System.Threading.Timer? presenceTimer;
-
     protected override void OnInitialized()
     {
         Nav.LocationChanged += OnLocationChanged;
-        presenceTimer = new System.Threading.Timer(_ => _ = PingPresence(), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
-    }
-
-    async Task PingPresence()
-    {
-        try { await Api.PostAsync("api/presence"); }
-        catch { /* немає зв'язку чи сеанс закінчився — нічого страшного */ }
     }
 
     bool joinOpen, joinBusy;
@@ -143,6 +133,5 @@
     public void Dispose()
     {
         Nav.LocationChanged -= OnLocationChanged;
-        presenceTimer?.Dispose();
     }
 }

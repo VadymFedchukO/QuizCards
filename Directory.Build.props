@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- Не підхоплювати альтернативні папки збірки (bin-watch, bin-check тощо) як вміст проєкту -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin-*/**</DefaultItemExcludes>
+  </PropertyGroup>
+</Project>

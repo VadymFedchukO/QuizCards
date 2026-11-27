@@ -1,10 +1,27 @@
 @page "/attempts/{Id:guid}"
-@implements IDisposable
+@implements IAsyncDisposable
 @inject ApiClient Api
 @inject NavigationManager Nav
 @inject IJSRuntime JS
+@inject ConfirmService Confirm
+@layout FocusLayout
 
 <PageTitle>@(attempt?.TestTitle ?? "Проходження") — QuizCards</PageTitle>
+
+@* Заголовок: назва тесту, таймер і хрестик «вийти» праворуч угорі *@
+<div class="focus-head">
+    <h1>@(attempt?.TestTitle ?? "Проходження тесту")</h1>
+    <div class="focus-head-side">
+        @if (attempt?.Deadline != null)
+        {
+            <span class="timer @(Remaining.TotalSeconds < 60 ? "low" : "")">⏱ @Remaining.ToString(@"mm\:ss")</span>
+        }
+        <button type="button" class="close-btn" title="Вийти з тесту" aria-label="Вийти з тесту"
+                disabled="@finishing" @onclick="AskExit">
+            <Icon Name="close" />
+        </button>
+    </div>
+</div>
 
 <ErrorAlert Message="@error" />
 
@@ -16,14 +33,6 @@ else
 {
     var q = attempt.Questions[current];
     var a = answers[q.Id];
-
-    <div class="row between">
-        <h1>@attempt.TestTitle</h1>
-        @if (attempt.Deadline != null)
-        {
-            <span class="timer @(Remaining.TotalSeconds < 60 ? "low" : "")">⏱ @Remaining.ToString(@"mm\:ss")</span>
-        }
-    </div>
 
     <div class="progress"><div style="width:@((current + 1) * 100 / attempt.Questions.Count)%"></div></div>
 
@@ -124,7 +133,7 @@ else
         }
     </div>
 
-    <div class="row between">
+    <div class="row between pass-actions">
         <button class="btn" disabled="@(current == 0 || busy)" @onclick="() => GoTo(current - 1)">← Назад</button>
         @if (current < attempt.Questions.Count - 1)
         {
@@ -146,6 +155,42 @@ else
                     disabled="@busy" @onclick="() => GoTo(index)">@(index + 1)</button>
         }
     </div>
+
+    @* Вікно перед завершенням: стовпчик запитань і чи збережено відповідь на кожне. *@
+    @if (showSummary)
+    {
+        int empty = attempt.Questions.Count(q => !IsSaved(q));
+        <div class="modal-backdrop" @onclick="CloseSummary">
+            <div class="modal finish-modal" role="dialog" aria-modal="true" aria-labelledby="finish-title"
+                 @onclick:stopPropagation @onkeydown="OnSummaryKey">
+                <h3 id="finish-title" class="modal-title">Завершити тест?</h3>
+                <p class="modal-text">
+                    @(empty > 0
+                        ? $"Без відповіді залишилось запитань: {empty}. Натисніть на запитання, щоб повернутися до нього."
+                        : "Відповіді на всі запитання збережено.")
+                </p>
+                <ul class="finish-list">
+                    @for (int i = 0; i < attempt.Questions.Count; i++)
+                    {
+                        int index = i;
+                        bool saved = IsSaved(attempt.Questions[i]);
+                        <li>
+                            <button type="button" class="finish-row" @onclick="() => JumpFromSummary(index)">
+                                <span class="finish-num">Запитання @(index + 1)</span>
+                                <span class="finish-status @(saved ? "saved" : "empty")">
+                                    @(saved ? "✓ Відповідь збережено" : "✗ Немає відповіді")
+                                </span>
+                            </button>
+                        </li>
+                    }
+                </ul>
+                <div class="modal-actions">
+                    <button type="button" class="btn" @onclick="CloseSummary">Повернутися</button>
+                    <button type="button" class="btn primary" @ref="finishButton" @onclick="ConfirmFinish">Завершити</button>
+                </div>
+            </div>
+        </div>
+    }
 }
 
 @code {
@@ -198,6 +243,30 @@ else
         // Таймер: щосекунди оновлює відлік, після закінчення часу завершує тест.
         if (attempt.Deadline != null)
             timer = new Timer(_ => InvokeAsync(OnTick), null, 0, 1000);
+    }
+
+    DotNetObjectReference<Pass>? selfRef;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (focusSummary && showSummary)
+        {
+            focusSummary = false;
+            try { await finishButton.FocusAsync(); } catch { }
+        }
+        if (!firstRender) return;
+        selfRef = DotNetObjectReference.Create(this);
+        await JS.InvokeVoidAsync("quizKeys.register", selfRef);
+    }
+
+    /// <summary>Enter поза текстовим полем — те саме, що кнопка «Далі» / «Завершити тест».</summary>
+    [JSInvokable]
+    public async Task OnEnter()
+    {
+        if (attempt is null || busy || finishing || showSummary) return;
+        if (current < attempt.Questions.Count - 1) await GoTo(current + 1);
+        else await AskFinish();
+        StateHasChanged();
     }
 
     async Task OnTick()
@@ -286,13 +355,64 @@ else
         busy = false;
     }
 
+    bool showSummary, focusSummary;
+    ElementReference finishButton;
+
+    /// <summary>Відповідь є і вже збережена на сервері.</summary>
+    bool IsSaved(PlayQuestionDto q) => IsAnswered(q) && attempt!.SavedAnswers.ContainsKey(q.Id);
+
+    /// <summary>Спершу зберігає поточну відповідь, потім показує підсумок по запитаннях.</summary>
     async Task AskFinish()
     {
-        int empty = attempt!.Questions.Count(q => !IsAnswered(q));
-        string text = empty > 0
-            ? $"Без відповіді залишилось запитань: {empty}. Завершити тест?"
-            : "Завершити тест і переглянути результат?";
-        if (await JS.InvokeAsync<bool>("confirm", text)) await Finish();
+        if (showSummary) return;
+        busy = true;
+        error = null;
+        bool ok = await SaveCurrent();
+        busy = false;
+        if (!ok) return; // помилку показано, або спробу вже завершено (перехід на результат)
+        showSummary = true;
+        focusSummary = true;
+    }
+
+    void CloseSummary() => showSummary = false;
+
+    async Task JumpFromSummary(int index)
+    {
+        showSummary = false;
+        await GoTo(index);
+    }
+
+    async Task ConfirmFinish()
+    {
+        showSummary = false;
+        await Finish();
+    }
+
+    void OnSummaryKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") showSummary = false;
+    }
+
+    /// <summary>Хрестик: після підтвердження зберігає поточну відповідь і повертає до тесту.</summary>
+    async Task AskExit()
+    {
+        if (attempt is null)
+        {
+            Nav.NavigateTo("/");
+            return;
+        }
+
+        string text = attempt.Deadline != null
+            ? "Ви впевнені, що хочете вийти з тесту? Відповіді збережено, але час продовжить спливати."
+            : "Ви впевнені, що хочете вийти з тесту? Відповіді збережено — ви зможете продовжити пізніше.";
+        if (!await Confirm.ConfirmAsync(text, "Вийти з тесту", "Вийти")) return;
+
+        busy = true;
+        timer?.Dispose();
+        // Якщо спробу вже завершено, SaveCurrent сам перекине на результат (false без помилки).
+        // Інша помилка збереження вихід не скасовує — користувач його вже підтвердив.
+        if (await SaveCurrent() || error != null)
+            Nav.NavigateTo($"/tests/{attempt.TestId}");
     }
 
     async Task Finish()
@@ -319,5 +439,11 @@ else
         busy = false;
     }
 
-    public void Dispose() => timer?.Dispose();
+    public async ValueTask DisposeAsync()
+    {
+        timer?.Dispose();
+        try { await JS.InvokeVoidAsync("quizKeys.unregister"); }
+        catch (JSDisconnectedException) { }
+        selfRef?.Dispose();
+    }
 }

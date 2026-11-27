@@ -20,4 +20,7 @@ builder.Services.AddScoped<AuthenticationStateProvider>(sp => sp.GetRequiredServ
 // Запити до API
 builder.Services.AddScoped<ApiClient>();
 
+// Вікна підтвердження в стилі сайту
+builder.Services.AddScoped<ConfirmService>();
+
 await builder.Build().RunAsync();

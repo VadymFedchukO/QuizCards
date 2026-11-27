@@ -1,7 +1,7 @@
 @page "/decks/{Id:guid}"
 @inject ApiClient Api
 @inject NavigationManager Nav
-@inject IJSRuntime JS
+@inject ConfirmService Confirm
 
 <PageTitle>@(deck?.Title ?? "Набір карток") — QuizCards</PageTitle>
 
@@ -93,7 +93,7 @@ else
 
     async Task Delete()
     {
-        if (!await JS.InvokeAsync<bool>("confirm", "Видалити набір разом із прогресом вивчення?")) return;
+        if (!await Confirm.ConfirmAsync("Видалити набір разом із прогресом вивчення?", "Видалити набір", "Видалити", danger: true)) return;
         busy = true;
         try
         {
