@@ -214,6 +214,27 @@ public class AttemptHistoryDto
     public DateTimeOffset? FinishedAt { get; set; }
 }
 
+/// <summary>Запис в історії на головній: пройдений тест або вивчення набору карток.</summary>
+public class HistoryItemDto
+{
+    /// <summary>"test" або "deck".</summary>
+    public string Kind { get; set; } = "";
+    public Guid ItemId { get; set; }
+    public string Title { get; set; } = "";
+    /// <summary>Для тесту — спроба (посилання на результат).</summary>
+    public Guid? AttemptId { get; set; }
+    public decimal Score { get; set; }
+    public decimal MaxScore { get; set; }
+    public int Percent { get; set; }
+    /// <summary>Для набору — скільки карток повторено.</summary>
+    public int CardsReviewed { get; set; }
+    /// <summary>Тест розпочато, але не завершено (можна продовжити).</summary>
+    public bool Unfinished { get; set; }
+    public int AnsweredCount { get; set; }
+    public int QuestionCount { get; set; }
+    public DateTimeOffset Date { get; set; }
+}
+
 // ---------- Аналітика ----------
 
 public class AnalyticsAttemptDto
@@ -262,6 +283,7 @@ public class DeckEditDto
     public Guid? Id { get; set; }
     public string Title { get; set; } = "";
     public string? Description { get; set; }
+    public string? Topic { get; set; }
     public Visibility Visibility { get; set; } = Visibility.Private;
     public List<CardEditDto> Cards { get; set; } = new();
 }
@@ -271,6 +293,7 @@ public class DeckSummaryDto
     public Guid Id { get; set; }
     public string Title { get; set; } = "";
     public string? Description { get; set; }
+    public string? Topic { get; set; }
     public string AuthorName { get; set; } = "";
     public int CardCount { get; set; }
     public Visibility Visibility { get; set; }
@@ -335,6 +358,19 @@ public class LibraryDto
     public List<TestSummaryDto> SavedTests { get; set; } = new();
     public List<DeckSummaryDto> MyDecks { get; set; } = new();
     public List<DeckSummaryDto> SavedDecks { get; set; } = new();
+}
+
+/// <summary>Блок «Може вас зацікавити» на головній: тести й набори карток усіх тем упереміш.</summary>
+public class DiscoverDto
+{
+    public List<DiscoverItemDto> Items { get; set; } = new();
+}
+
+/// <summary>Елемент змішаного ряду: заповнене рівно одне з полів.</summary>
+public class DiscoverItemDto
+{
+    public TestSummaryDto? Test { get; set; }
+    public DeckSummaryDto? Deck { get; set; }
 }
 
 public class SearchResultDto

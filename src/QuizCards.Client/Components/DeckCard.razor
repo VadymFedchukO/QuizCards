@@ -2,6 +2,10 @@
 <a class="item-card" href="/decks/@Deck.Id">
     <span class="badge">Картки</span>
     <h3>@Deck.Title</h3>
+    @if (ShowTopic && !string.IsNullOrEmpty(Deck.Topic))
+    {
+        <span class="muted">Тема: @Deck.Topic</span>
+    }
     @if (!string.IsNullOrEmpty(Deck.Description))
     {
         <span class="muted">@Deck.Description</span>
@@ -11,4 +15,6 @@
 
 @code {
     [Parameter, EditorRequired] public DeckSummaryDto Deck { get; set; } = default!;
+    /// <summary>false — коли тему вже підписано під карткою (ряд на головній).</summary>
+    [Parameter] public bool ShowTopic { get; set; } = true;
 }

@@ -6,7 +6,7 @@
     }
     <span class="badge">Тест</span>
     <h3>@Test.Title</h3>
-    @if (!string.IsNullOrEmpty(Test.Topic))
+    @if (ShowTopic && !string.IsNullOrEmpty(Test.Topic))
     {
         <span class="muted">Тема: @Test.Topic</span>
     }
@@ -15,4 +15,6 @@
 
 @code {
     [Parameter, EditorRequired] public TestSummaryDto Test { get; set; } = default!;
+    /// <summary>false — коли тему вже підписано під карткою (ряд на головній).</summary>
+    [Parameter] public bool ShowTopic { get; set; } = true;
 }

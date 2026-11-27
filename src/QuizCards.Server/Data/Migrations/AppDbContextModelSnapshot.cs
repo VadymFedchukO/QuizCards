@@ -271,6 +271,10 @@ namespace QuizCards.Server.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("title");
 
+                    b.Property<string>("Topic")
+                        .HasColumnType("text")
+                        .HasColumnName("topic");
+
                     b.Property<string>("Visibility")
                         .IsRequired()
                         .HasColumnType("text")

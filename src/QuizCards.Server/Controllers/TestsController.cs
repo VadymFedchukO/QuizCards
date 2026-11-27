@@ -156,6 +156,7 @@ public class TestsController(AppDbContext db, AttemptService attempts) : ApiCont
             SourceTestId = id,
             Title = t.Title,
             Description = $"Створено з тесту «{t.Title}»",
+            Topic = t.Topic,
             Visibility = t.AuthorId == UserId ? t.Visibility : Visibility.Private,
             Cards = t.Questions.OrderBy(q => q.Position).Select((q, i) => new Card
             {

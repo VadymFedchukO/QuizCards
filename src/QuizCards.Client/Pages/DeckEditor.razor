@@ -23,14 +23,20 @@ else
             <label>Опис</label>
             <textarea @bind="deck.Description"></textarea>
         </div>
-        <div class="field" style="max-width:300px">
-            <label>Хто бачить набір</label>
-            <select @bind="deck.Visibility">
-                @foreach (var v in Enum.GetValues<Visibility>())
-                {
-                    <option value="@v">@Names.Of(v)</option>
-                }
-            </select>
+        <div class="fields-2">
+            <div class="field">
+                <label>Тема</label>
+                <input type="text" @bind="deck.Topic" placeholder="Наприклад, Англійська мова" />
+            </div>
+            <div class="field">
+                <label>Хто бачить набір</label>
+                <select @bind="deck.Visibility">
+                    @foreach (var v in Enum.GetValues<Visibility>())
+                    {
+                        <option value="@v">@Names.Of(v)</option>
+                    }
+                </select>
+            </div>
         </div>
     </div>
 

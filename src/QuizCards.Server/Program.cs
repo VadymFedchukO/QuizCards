@@ -50,6 +50,16 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
+
+    // Лише для розробки: dotnet run -- --seed-demo / --unseed-demo (див. Data/DemoSeeder.cs)
+    if (app.Environment.IsDevelopment() && (args.Contains("--seed-demo") || args.Contains("--unseed-demo")))
+    {
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        if (args.Contains("--seed-demo")) await DemoSeeder.SeedAsync(db);
+        else await DemoSeeder.UnseedAsync(db);
+        return;
+    }
+
     await scope.ServiceProvider.GetRequiredService<StorageService>().EnsureBucketAsync();
 }
 

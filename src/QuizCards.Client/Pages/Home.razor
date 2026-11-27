@@ -8,8 +8,8 @@
 <div class="home-toolbar">
     <div class="search-group">
     <form class="searchbar" @onsubmit="SubmitSearch">
-        <input type="search" placeholder="Знайдіть тест або набір карток" aria-label="Пошук"
-               @bind="draftQuery" />
+        <input type="search" placeholder="Назва, тема чи категорія — напр. «історія» або «англійська»" aria-label="Пошук"
+               @bind="draftQuery" @ref="searchInput" />
         <button type="submit" class="searchbar-submit">
             <Icon Name="search" />
             <span>Пошук</span>
@@ -65,7 +65,7 @@
 
     <form class="code-join" @onsubmit="JoinByCode">
         <input type="text" placeholder="Код тесту" maxlength="6" aria-label="Код тесту" @bind="code" />
-        <button class="btn primary" type="submit">Увійти</button>
+        <button class="btn primary" type="submit">Приєднатися</button>
     </form>
 </div>
 
@@ -112,69 +112,163 @@ else
     }
     else
     {
-        <h1>Вітаємо, @home.DisplayName!</h1>
+        <h1>Раді вас бачити, @home.DisplayName</h1>
 
         @* Загальна статистика платформи (особиста буде в профілі) *@
+        <p class="stats-caption muted">Зараз на платформі</p>
         <div class="stats stats-center">
             <div class="stat">
-                <span class="stat-bg"><Icon Name="notepad" /></span>
+                <span class="stat-bg bg-cards"><span class="i1"><Icon Name="cards" /></span></span>
+                <b>@home.PublicCards</b>
+                <span class="muted">@Plural(home.PublicCards, "публічна флешкартка", "публічні флешкартки", "публічних флешкарток")</span>
+            </div>
+            <div class="stat">
+                <span class="stat-bg bg-tests"><span class="i1"><Icon Name="notepad" /></span><span class="i2"><Icon Name="notepad" /></span></span>
                 <b>@home.PublicTests</b>
                 <span class="muted">@Plural(home.PublicTests, "публічний тест", "публічні тести", "публічних тестів")</span>
             </div>
             <div class="stat">
-                <span class="stat-bg"><Icon Name="cards" /></span>
-                <b>@home.PublicCards</b>
-                <span class="muted">@Plural(home.PublicCards, "флешкартка", "флешкартки", "флешкарток")
-                    у @home.PublicDecks @Plural(home.PublicDecks, "наборі", "наборах", "наборах")</span>
-            </div>
-            <div class="stat">
-                <span class="stat-bg"><Icon Name="users" /></span>
+                <span class="stat-bg bg-users"><span class="i1"><Icon Name="users" /></span></span>
                 <b><span class="online-dot" aria-hidden="true"></span>@home.OnlineUsers</b>
                 <span class="muted">@Plural(home.OnlineUsers, "користувач онлайн", "користувачі онлайн", "користувачів онлайн")</span>
             </div>
         </div>
 
-        <h2>Нещодавні тести</h2>
-        @if (home.RecentTests.Count == 0)
+        @* Історія: пройдені тести й вивчені набори карток. Праворуч від заголовка — пошук і фільтри *@
+        <section class="box history-panel">
+        <div class="history-head">
+            <h2>Історія</h2>
+            <form class="history-code" @onsubmit="LoadHistory">
+                <input type="text" placeholder="Код або назва" aria-label="Код тесту або назва" @bind="hQuery" />
+            </form>
+            <div class="filter-wrap">
+                <button type="button" class="btn icon-btn @(HistoryFilterCount > 0 ? "on" : "")" @onclick="() => hFiltersOpen = !hFiltersOpen"
+                        title="Сортування" aria-label="Сортування історії" aria-haspopup="dialog" aria-expanded="@(hFiltersOpen ? "true" : "false")">
+                    <Icon Name="sort" />
+                    @if (HistoryFilterCount > 0) { <span class="filter-count">@HistoryFilterCount</span> }
+                </button>
+
+                @if (hFiltersOpen)
+                {
+                    <div class="popover-backdrop" @onclick="() => hFiltersOpen = false"></div>
+                    <div class="filter-panel align-left" role="dialog" aria-label="Сортування історії">
+                        <div class="field">
+                            <label for="h-sort">Порядок</label>
+                            <select id="h-sort" value="@hSort" @onchange="SetSort">
+                                <option value="new">Спершу нові</option>
+                                <option value="old">Спершу старі</option>
+                            </select>
+                        </div>
+
+                        <label>Тип</label>
+                        <div class="segmented">
+                            <button type="button" class="@(hKind == "all" ? "on" : "")" @onclick='() => SetKind("all")'>Усе</button>
+                            <button type="button" class="@(hKind == "tests" ? "on" : "")" @onclick='() => SetKind("tests")'>Тести</button>
+                            <button type="button" class="@(hKind == "decks" ? "on" : "")" @onclick='() => SetKind("decks")'>Флеш</button>
+                        </div>
+
+                        <label>Статус</label>
+                        <div class="segmented">
+                            <button type="button" class="@(hStatus == "all" ? "on" : "")" @onclick='() => SetStatus("all")'>Усі</button>
+                            <button type="button" class="@(hStatus == "done" ? "on" : "")" @onclick='() => SetStatus("done")'>Завершені</button>
+                            <button type="button" class="@(hStatus == "unfinished" ? "on" : "")" @onclick='() => SetStatus("unfinished")'>Незавершені</button>
+                        </div>
+
+                        <div class="field">
+                            <label for="h-days">Період</label>
+                            <select id="h-days" value="@hDays" @onchange="SetDays">
+                                <option value="0">За весь час</option>
+                                <option value="1">Сьогодні</option>
+                                <option value="7">Останні 7 днів</option>
+                                <option value="30">Останні 30 днів</option>
+                            </select>
+                        </div>
+
+                        <button type="button" class="btn full" @onclick="ResetHistoryFilters">Скинути</button>
+                    </div>
+                }
+            </div>
+        </div>
+
+        @if (history is null)
         {
-            <p class="muted">Ще немає тестів. <a href="/tests/new">Створіть перший</a> або скористайтеся пошуком угорі.</p>
+            <Loading />
+        }
+        else if (history.Count == 0)
+        {
+            <div class="history-empty">
+                @if (IsHistoryFiltered)
+                {
+                    <p class="muted">За цими фільтрами нічого немає.</p>
+                }
+                else
+                {
+                    <p class="muted">Поки що порожньо. Пройдіть тест або вивчіть набір карток, і вони з'являться тут.</p>
+                    <div class="history-empty-actions">
+                        <button type="button" class="btn" @onclick="FocusSearch"><Icon Name="search" /> Знайти тест</button>
+                        <a class="btn" href="/tests/new">+ Створити тест</a>
+                        <a class="btn" href="/decks/new">+ Створити набір карток</a>
+                    </div>
+                }
+            </div>
         }
         else
         {
-            <div class="grid">
-                @foreach (var t in home.RecentTests) { <TestCard Test="t" /> }
+            <div class="history-list">
+                @foreach (var h in history)
+                {
+                    <a class="history-row @(h.Unfinished ? "unfinished" : "")" href="@HistoryLink(h)">
+                        <span class="badge">@(h.Kind == "test" ? "Тест" : "Флеш")</span>
+                        <span class="history-title">
+                            @h.Title
+                            @if (h.Unfinished) { <span class="badge warn">Не завершено</span> }
+                        </span>
+                        <span class="history-detail">
+                            @if (h.Unfinished)
+                            {
+                                <text>@h.AnsweredCount з @h.QuestionCount · <b class="continue">Продовжити →</b></text>
+                            }
+                            else if (h.Kind == "test")
+                            {
+                                <text>@h.Score.ToString("0.##") / @h.MaxScore.ToString("0.##") · <b>@h.Percent %</b></text>
+                            }
+                            else
+                            {
+                                <text>@h.CardsReviewed @Plural(h.CardsReviewed, "картка", "картки", "карток")</text>
+                            }
+                        </span>
+                        <span class="muted">@h.Date.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</span>
+                    </a>
+                }
             </div>
         }
+        </section>
 
-        <h2>Нещодавні набори карток</h2>
-        @if (home.RecentDecks.Count == 0)
+        @* Сітка випадкових публічних матеріалів усіх тем; під кожною карткою — її тема *@
+        @if (discover is not null && discover.Items.Count > 0)
         {
-            <p class="muted">Ще немає наборів. <a href="/decks/new">Створіть перший</a>.</p>
-        }
-        else
-        {
-            <div class="grid">
-                @foreach (var d in home.RecentDecks) { <DeckCard Deck="d" /> }
-            </div>
-        }
+            <section class="discover">
+                <div class="row between discover-head">
+                    <h2>Може вас зацікавити</h2>
+                    <button type="button" class="btn" @onclick="LoadDiscover" title="Показати інші">
+                        <Icon Name="refresh" /> Інші
+                    </button>
+                </div>
 
-        @if (home.RecentAttempts.Count > 0)
-        {
-            <h2>Останні результати</h2>
-            <div class="box">
-                <table>
-                    <tr><th>Тест</th><th>Бали</th><th>%</th><th>Дата</th></tr>
-                    @foreach (var a in home.RecentAttempts)
-                    {
-                        <tr>
-                            <td><a href="/results/@a.AttemptId">@a.TestTitle</a></td>
-                            <td>@a.Score.ToString("0.##") / @a.MaxScore.ToString("0.##")</td>
-                            <td>@a.Percent %</td>
-                            <td class="muted">@a.FinishedAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
-                        </tr>
-                    }
-                </table>
-            </div>
+                <div class="discover-panel">
+                    <div class="discover-grid">
+                        @foreach (var item in discover.Items)
+                        {
+                            var topic = item.Test?.Topic ?? item.Deck?.Topic;
+                            <div class="discover-item" @key="(object?)item.Test?.Id ?? item.Deck?.Id">
+                                @if (item.Test is not null) { <TestCard Test="item.Test" ShowTopic="false" /> }
+                                else if (item.Deck is not null) { <DeckCard Deck="item.Deck" ShowTopic="false" /> }
+                                <span class="discover-cat" style="--cat: @TopicColor(topic)">@(string.IsNullOrWhiteSpace(topic) ? "Без категорії" : topic)</span>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </section>
         }
     }
 }
@@ -217,8 +311,70 @@ else
     async Task LoadHome()
     {
         try { home = await Api.GetAsync<HomeDto>("api/home"); }
+        catch (ApiException ex) { error = ex.Message; return; }
+        await Task.WhenAll(LoadHistory(), LoadDiscover());
+    }
+
+    // ---------- Випадкові публічні матеріали ----------
+    DiscoverDto? discover;
+
+    async Task LoadDiscover()
+    {
+        // Помилка тут не критична: ряди просто не з'являться, решта головної працює.
+        try { discover = await Api.GetAsync<DiscoverDto>("api/discover"); }
+        catch (ApiException) { }
+    }
+
+    // Колір підпису теми. Теми ряду впорядковуємо за абеткою і даємо кожній свій колір з палітри —
+    // так сусідні категорії не збігаються кольором (поки тем не більше, ніж кольорів).
+    static readonly string[] TopicPalette = ["#2f6fed", "#7c4dff", "#0f9d76", "#e8710a", "#d81b60", "#0b8bb5", "#8d6e00", "#6d4c41"];
+    string TopicColor(string? topic)
+    {
+        if (string.IsNullOrWhiteSpace(topic) || discover is null) return "#8a919c";
+        var topics = discover.Items.Select(i => i.Test?.Topic ?? i.Deck?.Topic)
+            .Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => t!.Trim().ToLowerInvariant())
+            .Distinct().Order().ToList();
+        var index = topics.IndexOf(topic.Trim().ToLowerInvariant());
+        return TopicPalette[Math.Max(0, index) % TopicPalette.Length];
+    }
+
+    // ---------- Історія ----------
+    List<HistoryItemDto>? history;
+    string hKind = "all", hSort = "new", hQuery = "", hStatus = "all";
+    int hDays;
+
+    bool IsHistoryFiltered => hKind != "all" || hDays > 0 || hStatus != "all" || !string.IsNullOrWhiteSpace(hQuery);
+
+    async Task LoadHistory()
+    {
+        try
+        {
+            history = await Api.GetAsync<List<HistoryItemDto>>(
+                $"api/history?kind={hKind}&days={hDays}&sort={hSort}&status={hStatus}&q={Uri.EscapeDataString(hQuery.Trim())}");
+        }
         catch (ApiException ex) { error = ex.Message; }
     }
+
+    Task SetKind(string kind) { hKind = kind; return LoadHistory(); }
+    bool hFiltersOpen;
+    int HistoryFilterCount => (hKind != "all" ? 1 : 0) + (hDays > 0 ? 1 : 0) + (hSort != "new" ? 1 : 0) + (hStatus != "all" ? 1 : 0);
+    Task SetStatus(string status) { hStatus = status; return LoadHistory(); }
+
+    // Незавершений тест — продовжити спробу; завершений — результат; набір — сторінка набору.
+    static string HistoryLink(HistoryItemDto h) =>
+        h.Kind == "deck" ? $"/decks/{h.ItemId}"
+        : h.Unfinished ? $"/attempts/{h.AttemptId}"
+        : $"/results/{h.AttemptId}";
+    Task SetSort(ChangeEventArgs e) { hSort = e.Value?.ToString() == "old" ? "old" : "new"; return LoadHistory(); }
+
+    // Скидає фільтри (текст у полі лишається) і одразу оновлює список.
+    Task ResetHistoryFilters()
+    {
+        hKind = "all"; hDays = 0; hSort = "new"; hStatus = "all";
+        hFiltersOpen = false;
+        return LoadHistory();
+    }
+    Task SetDays(ChangeEventArgs e) { hDays = int.TryParse(e.Value?.ToString(), out var d) ? d : 0; return LoadHistory(); }
 
     async Task RunSearch()
     {
@@ -246,6 +402,10 @@ else
         });
         Nav.NavigateTo(url);
     }
+
+    // Кнопка «Знайти тест» у порожній історії ставить курсор у рядок пошуку.
+    ElementReference searchInput;
+    async Task FocusSearch() => await searchInput.FocusAsync();
 
     void ToggleFilters() => filtersOpen = !filtersOpen;
     void CloseFilters() => filtersOpen = false;

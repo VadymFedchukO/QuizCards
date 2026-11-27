@@ -29,6 +29,7 @@ public class DecksController(AppDbContext db) : ApiControllerBase
             Id = d.Id,
             Title = d.Title,
             Description = d.Description,
+            Topic = d.Topic,
             AuthorName = d.Author.DisplayName,
             CardCount = d.Cards.Count,
             Visibility = d.Visibility,
@@ -55,6 +56,7 @@ public class DecksController(AppDbContext db) : ApiControllerBase
             Id = d.Id,
             Title = d.Title,
             Description = d.Description,
+            Topic = d.Topic,
             Visibility = d.Visibility,
             Cards = d.Cards.OrderBy(c => c.Position).Select(c => new CardEditDto { Id = c.Id, Front = c.Front, Back = c.Back, ImageUrl = c.ImageUrl }).ToList()
         };
@@ -197,6 +199,7 @@ public class DecksController(AppDbContext db) : ApiControllerBase
     {
         d.Title = dto.Title.Trim();
         d.Description = string.IsNullOrWhiteSpace(dto.Description) ? null : dto.Description.Trim();
+        d.Topic = string.IsNullOrWhiteSpace(dto.Topic) ? null : dto.Topic.Trim();
         d.Visibility = dto.Visibility;
 
         var keep = dto.Cards.Where(c => c.Id.HasValue).Select(c => c.Id!.Value).ToHashSet();

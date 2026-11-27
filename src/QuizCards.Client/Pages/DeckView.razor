@@ -19,6 +19,7 @@ else
         <div class="row muted" style="margin-bottom:14px">
             <span>Автор: @deck.AuthorName</span>
             <span>· @deck.CardCount карток</span>
+            @if (!string.IsNullOrEmpty(deck.Topic)) { <span>· Тема: @deck.Topic</span> }
             <span class="badge">@Names.Of(deck.Visibility)</span>
             @if (deck.SourceTestId is Guid testId) { <a href="/tests/@testId">· створено з тесту</a> }
         </div>
