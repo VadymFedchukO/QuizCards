@@ -77,13 +77,6 @@ else
                             </select>
                         </div>
 
-                        <label>@L.T("Тип")</label>
-                        <div class="segmented">
-                            <button type="button" class="@(hKind == "all" ? "on" : "")" @onclick='() => SetKind("all")'>@L.T("Усе")</button>
-                            <button type="button" class="@(hKind == "tests" ? "on" : "")" @onclick='() => SetKind("tests")'>@L.T("Тести")</button>
-                            <button type="button" class="@(hKind == "decks" ? "on" : "")" @onclick='() => SetKind("decks")'>@L.T("Флеш")</button>
-                        </div>
-
                         <label>@L.T("Статус")</label>
                         <div class="segmented">
                             <button type="button" class="@(hStatus == "all" ? "on" : "")" @onclick='() => SetStatus("all")'>@L.T("Усі")</button>
@@ -122,7 +115,7 @@ else
                 }
                 else
                 {
-                    <p class="muted">@L.T("Поки що порожньо. Пройдіть тест або вивчіть набір карток, і вони з'являться тут.")</p>
+                    <p class="muted">@L.T("Поки що порожньо. Пройдіть тест, і він з'явиться тут.")</p>
                     <div class="history-empty-actions">
                         <button type="button" class="btn" @onclick="FocusSearch"><Icon Name="search" /> @L.T("Знайти тест")</button>
                     </div>
@@ -135,7 +128,6 @@ else
             <div class="history-list @(hExpanded ? "expanded" : "")">
                 @* Рядок заголовків: підписує, які дані в кожній колонці *@
                 <div class="history-row history-header" aria-hidden="true">
-                    <span class="hh-center">@L.T("Тип")</span>
                     <span>@L.T("Назва")</span>
                     <span>@L.T("Тема")</span>
                     <span class="hh-right">@L.T("Результат")</span>
@@ -146,7 +138,6 @@ else
                 @foreach (var h in history)
                 {
                     <a class="history-row @(h.Unfinished ? "unfinished" : "")" href="@HistoryLink(h)">
-                        <span class="badge">@(h.Kind == "test" ? L.T("Тест") : L.T("Флеш"))</span>
                         <span class="history-title">
                             <span class="history-name" title="@h.Title">@h.Title</span>
                             @if (h.Unfinished) { <span class="badge warn">@L.T("Не завершено")</span> }
@@ -160,21 +151,17 @@ else
                             {
                                 <text>@L.F("{0} з {1}", h.AnsweredCount, h.QuestionCount)</text>
                             }
-                            else if (h.Kind == "test")
+                            else
                             {
                                 <span title="@L.T("Правильні відповіді")">@h.CorrectCount / @h.QuestionCount</span>
                             }
-                            else
-                            {
-                                <text>@h.CardsReviewed @Plural(h.CardsReviewed, L.T("картка"), L.T("картки"), L.T("карток"))</text>
-                            }
                         </span>
                         <span class="history-percent">
-                            @if (h.Kind == "test" && !h.Unfinished) { <b>@CorrectPercent(h) %</b> }
+                            @if (!h.Unfinished) { <b>@CorrectPercent(h) %</b> }
                         </span>
                         <span class="history-time">
                             @if (h.Unfinished) { <b class="continue">@L.T("Продовжити →")</b> }
-                            else if (h.Kind == "test" && h.StartedAt is { } started)
+                            else if (h.StartedAt is { } started)
                             {
                                 <span class="history-clock"><Icon Name="clock" /></span>
                                 <span title="@L.T("Час проходження")">@FormatDuration(h.Date - started)</span>
@@ -456,10 +443,10 @@ else
     List<HistoryItemDto>? history;
     string? historyError;
     bool hExpanded;
-    string hKind = "all", hSort = "new", hQuery = "", hStatus = "all";
+    string hSort = "new", hQuery = "", hStatus = "all";
     int hDays;
 
-    bool IsHistoryFiltered => hKind != "all" || hDays > 0 || hStatus != "all" || !string.IsNullOrWhiteSpace(hQuery);
+    bool IsHistoryFiltered => hDays > 0 || hStatus != "all" || !string.IsNullOrWhiteSpace(hQuery);
 
     int historyVersion;
 
@@ -474,7 +461,7 @@ else
         try
         {
             var found = await Api.GetAsync<List<HistoryItemDto>>(
-                $"api/history?kind={hKind}&days={hDays}&sort={hSort}&status={hStatus}&q={Uri.EscapeDataString(hQuery.Trim())}" +
+                $"api/history?days={hDays}&sort={hSort}&status={hStatus}&q={Uri.EscapeDataString(hQuery.Trim())}" +
                 $"&tz={(int)DateTimeOffset.Now.Offset.TotalMinutes}");
             if (version != historyVersion) return;
             history = found;
@@ -499,8 +486,6 @@ else
         await LoadHistory();
     }
 
-    Task SetKind(string kind) { hKind = kind; return LoadHistory(); }
-
     static int CorrectPercent(HistoryItemDto h) =>
         h.QuestionCount == 0 ? 0 : (int)Math.Round(h.CorrectCount * 100.0 / h.QuestionCount);
 
@@ -524,20 +509,19 @@ else
         return TopicPalette[Math.Max(0, index) % TopicPalette.Length];
     }
     bool hFiltersOpen;
-    int HistoryFilterCount => (hKind != "all" ? 1 : 0) + (hDays > 0 ? 1 : 0) + (hSort != "new" ? 1 : 0) + (hStatus != "all" ? 1 : 0);
+    int HistoryFilterCount => (hDays > 0 ? 1 : 0) + (hSort != "new" ? 1 : 0) + (hStatus != "all" ? 1 : 0);
     Task SetStatus(string status) { hStatus = status; return LoadHistory(); }
 
-    // Незавершений тест — продовжити спробу; завершений — результат; набір — сторінка набору.
+    // Незавершений тест — продовжити спробу; завершений — результат.
     static string HistoryLink(HistoryItemDto h) =>
-        h.Kind == "deck" ? $"/decks/{h.ItemId}"
-        : h.Unfinished ? $"/attempts/{h.AttemptId}"
+        h.Unfinished ? $"/attempts/{h.AttemptId}"
         : $"/results/{h.AttemptId}";
     Task SetSort(ChangeEventArgs e) { hSort = e.Value?.ToString() == "old" ? "old" : "new"; return LoadHistory(); }
 
     // Скидає фільтри (текст у полі лишається) і одразу оновлює список.
     Task ResetHistoryFilters()
     {
-        hKind = "all"; hDays = 0; hSort = "new"; hStatus = "all";
+        hDays = 0; hSort = "new"; hStatus = "all";
         hFiltersOpen = false;
         return LoadHistory();
     }

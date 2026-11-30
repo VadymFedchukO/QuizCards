@@ -251,22 +251,18 @@ public class AttemptHistoryDto
     public DateTimeOffset? ArchivedAt { get; set; }
 }
 
-/// <summary>Запис в історії на головній: пройдений тест або вивчення набору карток.</summary>
+/// <summary>Запис в історії на головній: пройдений або розпочатий тест.</summary>
 public class HistoryItemDto
 {
-    /// <summary>"test" або "deck".</summary>
-    public string Kind { get; set; } = "";
     public Guid ItemId { get; set; }
     public string Title { get; set; } = "";
-    /// <summary>Тема тесту або набору карток (може бути порожньою).</summary>
+    /// <summary>Тема тесту (може бути порожньою).</summary>
     public string? Topic { get; set; }
     /// <summary>Для тесту — спроба (посилання на результат).</summary>
     public Guid? AttemptId { get; set; }
     public decimal Score { get; set; }
     public decimal MaxScore { get; set; }
     public int Percent { get; set; }
-    /// <summary>Для набору — скільки карток повторено.</summary>
-    public int CardsReviewed { get; set; }
     /// <summary>Тест розпочато, але не завершено (можна продовжити).</summary>
     public bool Unfinished { get; set; }
     public int AnsweredCount { get; set; }
@@ -363,25 +359,7 @@ public class DeckDetailsDto : DeckSummaryDto
 {
     public Guid? SourceTestId { get; set; }
     public List<CardDto> Cards { get; set; } = new();
-
-    // Прогрес поточного користувача
-    public int NewCount { get; set; }
-    public int LearningCount { get; set; }
-    public int LearnedCount { get; set; }
-    public int DueCount { get; set; }
 }
-
-public class StudyCardDto : CardDto
-{
-    public bool IsNew { get; set; }
-    public int Repetitions { get; set; }
-    public double EaseFactor { get; set; } = Sm2.StartEase;
-    public int IntervalDays { get; set; }
-}
-
-public record ReviewRequest(int Quality);
-
-public record ReviewResultDto(int IntervalDays, DateTimeOffset DueAt);
 
 // ---------- Головна та бібліотека ----------
 

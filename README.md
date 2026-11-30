@@ -6,7 +6,7 @@
 
 ```
 src/
-  QuizCards.Shared/   спільне для клієнта і сервера: DTO, типи, алгоритм SM-2
+  QuizCards.Shared/   спільне для клієнта і сервера: DTO, типи, правила валідації
     Localization/     мови інтерфейсу: L.cs (переклад), En.cs (англійський словник)
   QuizCards.Server/   сервер (API)
     Controllers/      адреси API: /api/auth, /api/tests, /api/attempts, /api/decks, /api/home …

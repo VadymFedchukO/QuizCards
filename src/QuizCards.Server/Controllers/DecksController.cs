@@ -6,23 +6,16 @@ using QuizCards.Shared;
 
 namespace QuizCards.Server.Controllers;
 
-/// <summary>Набори карток і вивчення з інтервальним повторенням (SM-2).</summary>
+/// <summary>Набори карток: перегляд, створення, редагування.</summary>
 [Route("api")]
 public class DecksController(AppDbContext db) : ApiControllerBase
 {
-    /// <summary>Скільки нових карток показувати за один сеанс.</summary>
-    public const int NewCardsPerSession = 20;
-
     [HttpGet("decks/{id:guid}")]
     public async Task<ActionResult<DeckDetailsDto>> Get(Guid id)
     {
         var d = await db.Decks.Include(x => x.Author).Include(x => x.Cards).FirstOrDefaultAsync(x => x.Id == id);
         if (d is null) return NotFoundError("Набір не знайдено");
         if (!await CanViewAsync(d)) return Forbidden();
-
-        var cardIds = d.Cards.Select(c => c.Id).ToList();
-        var progress = await db.CardProgress.Where(p => p.UserId == UserId && cardIds.Contains(p.CardId)).ToListAsync();
-        var now = DateTimeOffset.UtcNow;
 
         return new DeckDetailsDto
         {
@@ -38,11 +31,7 @@ public class DecksController(AppDbContext db) : ApiControllerBase
             IsMine = d.AuthorId == UserId,
             IsSaved = await db.SavedItems.AnyAsync(s => s.UserId == UserId && s.DeckId == id),
             SourceTestId = d.SourceTestId,
-            Cards = d.Cards.OrderBy(c => c.Position).Select(c => new CardDto { Id = c.Id, Front = c.Front, Back = c.Back, ImageUrl = c.ImageUrl }).ToList(),
-            NewCount = d.Cards.Count - progress.Count,
-            LearningCount = progress.Count(p => p.IntervalDays < 21),   // інтервал менше 3 тижнів — ще вивчається
-            LearnedCount = progress.Count(p => p.IntervalDays >= 21),
-            DueCount = progress.Count(p => p.DueAt <= now)
+            Cards = d.Cards.OrderBy(c => c.Position).Select(c => new CardDto { Id = c.Id, Front = c.Front, Back = c.Back, ImageUrl = c.ImageUrl }).ToList()
         };
     }
 
@@ -118,91 +107,11 @@ public class DecksController(AppDbContext db) : ApiControllerBase
         return NoContent();
     }
 
-    /// <summary>Картки для сеансу: спершу ті, яким настав час повторення, потім нові.</summary>
-    [HttpGet("decks/{id:guid}/study")]
-    public async Task<ActionResult<List<StudyCardDto>>> Study(Guid id)
-    {
-        var d = await db.Decks.Include(x => x.Cards).FirstOrDefaultAsync(x => x.Id == id);
-        if (d is null) return NotFoundError("Набір не знайдено");
-        if (!await CanViewAsync(d)) return Forbidden();
-
-        var cardIds = d.Cards.Select(c => c.Id).ToList();
-        var progress = await db.CardProgress.Where(p => p.UserId == UserId && cardIds.Contains(p.CardId))
-            .ToDictionaryAsync(p => p.CardId);
-        var now = DateTimeOffset.UtcNow;
-
-        var due = d.Cards
-            .Where(c => progress.TryGetValue(c.Id, out var p) && p.DueAt <= now)
-            .OrderBy(c => progress[c.Id].DueAt)
-            .Select(c => ToStudy(c, progress[c.Id]));
-
-        var fresh = d.Cards
-            .Where(c => !progress.ContainsKey(c.Id))
-            .OrderBy(c => c.Position)
-            .Take(NewCardsPerSession)
-            .Select(c => ToStudy(c, null));
-
-        return due.Concat(fresh).ToList();
-    }
-
-    /// <summary>Самооцінка картки: розрахунок наступного повторення за SM-2.</summary>
-    [HttpPost("cards/{id:guid}/review")]
-    public async Task<ActionResult<ReviewResultDto>> Review(Guid id, ReviewRequest req)
-    {
-        if (req.Quality is < 0 or > 5) return Error("Оцінка має бути від 0 до 5.");
-
-        var card = await db.Cards.FindAsync(id);
-        if (card is null) return NotFoundError("Картку не знайдено");
-        var deck = await db.Decks.FindAsync(card.DeckId);
-        if (deck is null || !await CanViewAsync(deck)) return Forbidden();
-
-        var p = await ApplyReviewAsync(id, req.Quality);
-        // Першу оцінку картки паралельно вже записав інший запит — рахуємо від збереженого стану.
-        if (!await db.TrySaveNewAsync())
-        {
-            p = await ApplyReviewAsync(id, req.Quality);
-            await db.SaveChangesAsync();
-        }
-        return new ReviewResultDto(p.IntervalDays, p.DueAt);
-    }
-
-    /// <summary>Знаходить (або створює) прогрес картки і застосовує до нього оцінку за SM-2.</summary>
-    async Task<CardProgress> ApplyReviewAsync(Guid cardId, int quality)
-    {
-        var p = await db.CardProgress.FindAsync(UserId, cardId);
-        if (p is null)
-        {
-            p = new CardProgress { UserId = UserId, CardId = cardId };
-            db.CardProgress.Add(p);
-        }
-
-        var next = Sm2.Review(new Sm2State(p.Repetitions, p.EaseFactor, p.IntervalDays), quality);
-        var now = DateTimeOffset.UtcNow;
-        p.Repetitions = next.Repetitions;
-        p.EaseFactor = next.EaseFactor;
-        p.IntervalDays = next.IntervalDays;
-        p.LastReviewedAt = now;
-        p.DueAt = now.AddDays(next.IntervalDays);
-        return p;
-    }
-
     /// <summary>Чи може користувач відкрити набір: за видимістю або тому, що набір надано його групі.</summary>
     async Task<bool> CanViewAsync(Deck d) =>
         Queries.CanView(d.AuthorId, d.Visibility, UserId)
         || await db.GroupDecks.AnyAsync(gd => gd.DeckId == d.Id
             && db.GroupMembers.Any(m => m.GroupId == gd.GroupId && m.UserId == UserId));
-
-    static StudyCardDto ToStudy(Card c, CardProgress? p) => new()
-    {
-        Id = c.Id,
-        Front = c.Front,
-        Back = c.Back,
-        ImageUrl = c.ImageUrl,
-        IsNew = p is null,
-        Repetitions = p?.Repetitions ?? 0,
-        EaseFactor = p?.EaseFactor ?? Sm2.StartEase,
-        IntervalDays = p?.IntervalDays ?? 0
-    };
 
     static string? Validate(DeckEditDto d)
     {

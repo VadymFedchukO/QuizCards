@@ -145,19 +145,6 @@ public class Card
     public string? ImageUrl { get; set; }
 }
 
-/// <summary>Стан вивчення картки конкретним користувачем (параметри SM-2).</summary>
-public class CardProgress
-{
-    public Guid UserId { get; set; }
-    public Guid CardId { get; set; }
-    public Card Card { get; set; } = null!;
-    public int Repetitions { get; set; }
-    public double EaseFactor { get; set; } = Sm2.StartEase;
-    public int IntervalDays { get; set; }
-    public DateTimeOffset DueAt { get; set; }
-    public DateTimeOffset? LastReviewedAt { get; set; }
-}
-
 /// <summary>Користувач правильно ввів пароль до «Приватного» тесту.</summary>
 public class TestAccess
 {

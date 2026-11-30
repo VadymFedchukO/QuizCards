@@ -210,48 +210,6 @@ namespace QuizCards.Server.Data.Migrations
                     b.ToTable("cards", (string)null);
                 });
 
-            modelBuilder.Entity("QuizCards.Server.Data.CardProgress", b =>
-                {
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("user_id");
-
-                    b.Property<Guid>("CardId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("card_id");
-
-                    b.Property<DateTimeOffset>("DueAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("due_at");
-
-                    b.Property<double>("EaseFactor")
-                        .HasColumnType("double precision")
-                        .HasColumnName("ease_factor");
-
-                    b.Property<int>("IntervalDays")
-                        .HasColumnType("integer")
-                        .HasColumnName("interval_days");
-
-                    b.Property<DateTimeOffset?>("LastReviewedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("last_reviewed_at");
-
-                    b.Property<int>("Repetitions")
-                        .HasColumnType("integer")
-                        .HasColumnName("repetitions");
-
-                    b.HasKey("UserId", "CardId")
-                        .HasName("pk_card_progress");
-
-                    b.HasIndex("CardId")
-                        .HasDatabaseName("ix_card_progress_card_id");
-
-                    b.HasIndex("UserId", "DueAt")
-                        .HasDatabaseName("ix_card_progress_user_id_due_at");
-
-                    b.ToTable("card_progress", (string)null);
-                });
-
             modelBuilder.Entity("QuizCards.Server.Data.Deck", b =>
                 {
                     b.Property<Guid>("Id")
@@ -741,25 +699,6 @@ namespace QuizCards.Server.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_cards_decks_deck_id");
-                });
-
-            modelBuilder.Entity("QuizCards.Server.Data.CardProgress", b =>
-                {
-                    b.HasOne("QuizCards.Server.Data.Card", "Card")
-                        .WithMany()
-                        .HasForeignKey("CardId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_card_progress_cards_card_id");
-
-                    b.HasOne("QuizCards.Server.Data.Profile", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_card_progress_profiles_user_id");
-
-                    b.Navigation("Card");
                 });
 
             modelBuilder.Entity("QuizCards.Server.Data.Deck", b =>

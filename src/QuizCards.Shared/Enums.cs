@@ -50,15 +50,6 @@ public enum AttemptStatus
     Expired
 }
 
-/// <summary>Кнопки самооцінки під час вивчення карток (значення = оцінка q в алгоритмі SM-2).</summary>
-public enum ReviewGrade
-{
-    Again = 1, // «Не пам'ятаю»
-    Hard = 3,  // «Важко»
-    Good = 4,  // «Добре»
-    Easy = 5   // «Легко»
-}
-
 /// <summary>Назви для інтерфейсу (українською або англійською — див. L).</summary>
 public static class Names
 {
@@ -81,14 +72,5 @@ public static class Names
         Visibility.Public => "Публічний",
         Visibility.Password => "Приватний",
         _ => visibility.ToString()
-    });
-
-    public static string Of(ReviewGrade grade) => L.T(grade switch
-    {
-        ReviewGrade.Again => "Не пам'ятаю",
-        ReviewGrade.Hard => "Важко",
-        ReviewGrade.Good => "Добре",
-        ReviewGrade.Easy => "Легко",
-        _ => grade.ToString()
     });
 }

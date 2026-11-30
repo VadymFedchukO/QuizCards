@@ -28,18 +28,15 @@ public class HomeController(AppDbContext db, StorageService storage) : ApiContro
         };
     }
 
-    /// <summary>Історія користувача: пройдені тести та вивчені набори карток.</summary>
-    /// <param name="kind">all, tests або decks.</param>
+    /// <summary>Історія користувача: пройдені та розпочаті тести.</summary>
     /// <param name="days">0 — за весь час, інакше лише за останні N днів.</param>
     /// <param name="sort">new (спершу нові) або old.</param>
     /// <param name="q">Частина назви чи теми, код тесту або дата (27.11.2026, 27.11).</param>
     /// <param name="status">all, done (завершені) або unfinished (розпочаті, але не завершені тести).</param>
     /// <param name="tz">Зсув часового поясу користувача від UTC у хвилинах — щоб дата в пошуку означала його добу.</param>
     [HttpGet("history")]
-    public async Task<List<HistoryItemDto>> History(string kind = "all", int days = 0, string sort = "new", string? q = null, string status = "all", int tz = 0)
+    public async Task<List<HistoryItemDto>> History(int days = 0, string sort = "new", string? q = null, string status = "all", int tz = 0)
     {
-        // Незавершеними бувають лише тести, тож для «unfinished» набори карток не показуємо.
-        if (status == "unfinished" && kind == "decks") return [];
         DateTimeOffset? since = days > 0 ? DateTimeOffset.UtcNow.AddDays(-days) : null;
         string text = (q ?? "").Trim();
         // Запит має збігатися з початком назви чи теми або з початком будь-якого слова в них:
@@ -49,84 +46,55 @@ public class HomeController(AppDbContext db, StorageService storage) : ApiContro
         var day = ParseDay(text, tz);
         var items = new List<HistoryItemDto>();
 
-        if (kind is "all" or "tests")
-        {
-            var attempts = db.Attempts.Where(a => a.UserId == UserId && a.Status != AttemptStatus.InProgress && a.FinishedAt != null && a.ArchivedAt == null);
-            if (since != null) attempts = attempts.Where(a => a.FinishedAt >= since);
-            if (day is { } d1)
-                attempts = attempts.Where(a => a.FinishedAt >= d1.From && a.FinishedAt < d1.To);
-            else if (text.Length > 0)
-                attempts = attempts.Where(a => a.Test.AccessCode.ToUpper() == text.ToUpper() || Regex.IsMatch(a.Test.Title, pattern, RegexOptions.IgnoreCase)
-                                               || Regex.IsMatch(a.Test.Topic ?? "", pattern, RegexOptions.IgnoreCase));
-            attempts = sort == "old" ? attempts.OrderBy(a => a.FinishedAt) : attempts.OrderByDescending(a => a.FinishedAt);
-
-            if (status != "unfinished")
-                items.AddRange(await attempts.Take(50).Select(a => new HistoryItemDto
-                {
-                    Kind = "test",
-                    ItemId = a.TestId,
-                    Title = a.Test.Title,
-                    Topic = a.Test.Topic,
-                    AttemptId = a.Id,
-                    Score = a.Score,
-                    MaxScore = a.MaxScore,
-                    Percent = a.MaxScore == 0 ? 0 : (int)Math.Round(a.Score / a.MaxScore * 100),
-                    CorrectCount = a.Answers.Count(x => x.IsCorrect),
-                    QuestionCount = a.Test.Questions.Count,
-                    StartedAt = a.StartedAt,
-                    Date = a.FinishedAt!.Value
-                }).ToListAsync());
-
-            if (status != "done")
-            {
-                // Розпочаті спроби, у яких ще не вийшов час.
-                var expiredBefore = DateTimeOffset.UtcNow - AttemptService.Grace;
-                var open = db.Attempts.Where(a => a.UserId == UserId && a.Status == AttemptStatus.InProgress
-                                                  && (a.Deadline == null || a.Deadline > expiredBefore));
-                if (since != null) open = open.Where(a => a.StartedAt >= since);
-                if (day is { } d2)
-                    open = open.Where(a => a.StartedAt >= d2.From && a.StartedAt < d2.To);
-                else if (text.Length > 0)
-                    open = open.Where(a => a.Test.AccessCode.ToUpper() == text.ToUpper() || Regex.IsMatch(a.Test.Title, pattern, RegexOptions.IgnoreCase)
+        var attempts = db.Attempts.Where(a => a.UserId == UserId && a.Status != AttemptStatus.InProgress && a.FinishedAt != null && a.ArchivedAt == null);
+        if (since != null) attempts = attempts.Where(a => a.FinishedAt >= since);
+        if (day is { } d1)
+            attempts = attempts.Where(a => a.FinishedAt >= d1.From && a.FinishedAt < d1.To);
+        else if (text.Length > 0)
+            attempts = attempts.Where(a => a.Test.AccessCode.ToUpper() == text.ToUpper() || Regex.IsMatch(a.Test.Title, pattern, RegexOptions.IgnoreCase)
                                            || Regex.IsMatch(a.Test.Topic ?? "", pattern, RegexOptions.IgnoreCase));
+        attempts = sort == "old" ? attempts.OrderBy(a => a.FinishedAt) : attempts.OrderByDescending(a => a.FinishedAt);
 
-                items.AddRange(await open.OrderByDescending(a => a.StartedAt).Take(50).Select(a => new HistoryItemDto
-                {
-                    Kind = "test",
-                    ItemId = a.TestId,
-                    Title = a.Test.Title,
-                    Topic = a.Test.Topic,
-                    AttemptId = a.Id,
-                    Unfinished = true,
-                    AnsweredCount = a.Answers.Count,
-                    QuestionCount = a.Test.Questions.Count,
-                    Date = a.StartedAt
-                }).ToListAsync());
-            }
-        }
+        if (status != "unfinished")
+            items.AddRange(await attempts.Take(50).Select(a => new HistoryItemDto
+            {
+                ItemId = a.TestId,
+                Title = a.Test.Title,
+                Topic = a.Test.Topic,
+                AttemptId = a.Id,
+                Score = a.Score,
+                MaxScore = a.MaxScore,
+                Percent = a.MaxScore == 0 ? 0 : (int)Math.Round(a.Score / a.MaxScore * 100),
+                CorrectCount = a.Answers.Count(x => x.IsCorrect),
+                QuestionCount = a.Test.Questions.Count,
+                StartedAt = a.StartedAt,
+                Date = a.FinishedAt!.Value
+            }).ToListAsync());
 
-        if ((kind is "all" or "decks") && status != "unfinished")
+        if (status != "done")
         {
-            // Один запис на набір: коли востаннє повторювали і скільки карток.
-            var reviews = db.CardProgress.Where(p => p.UserId == UserId && p.LastReviewedAt != null);
-            if (since != null) reviews = reviews.Where(p => p.LastReviewedAt >= since);
+            // Розпочаті спроби, у яких ще не вийшов час.
+            var expiredBefore = DateTimeOffset.UtcNow - AttemptService.Grace;
+            var open = db.Attempts.Where(a => a.UserId == UserId && a.Status == AttemptStatus.InProgress
+                                              && (a.Deadline == null || a.Deadline > expiredBefore));
+            if (since != null) open = open.Where(a => a.StartedAt >= since);
+            if (day is { } d2)
+                open = open.Where(a => a.StartedAt >= d2.From && a.StartedAt < d2.To);
+            else if (text.Length > 0)
+                open = open.Where(a => a.Test.AccessCode.ToUpper() == text.ToUpper() || Regex.IsMatch(a.Test.Title, pattern, RegexOptions.IgnoreCase)
+                                       || Regex.IsMatch(a.Test.Topic ?? "", pattern, RegexOptions.IgnoreCase));
 
-            var decks = from p in reviews
-                        join d in db.Decks on p.Card.DeckId equals d.Id
-                        group p by new { d.Id, d.Title, d.Topic } into g
-                        select new HistoryItemDto
-                        {
-                            Kind = "deck",
-                            ItemId = g.Key.Id,
-                            Title = g.Key.Title,
-                            Topic = g.Key.Topic,
-                            CardsReviewed = g.Count(),
-                            Date = g.Max(p => p.LastReviewedAt)!.Value
-                        };
-            if (day is { } d3) decks = decks.Where(d => d.Date >= d3.From && d.Date < d3.To);
-            else if (text.Length > 0) decks = decks.Where(d => Regex.IsMatch(d.Title, pattern, RegexOptions.IgnoreCase) || Regex.IsMatch(d.Topic ?? "", pattern, RegexOptions.IgnoreCase));
-            decks = sort == "old" ? decks.OrderBy(d => d.Date) : decks.OrderByDescending(d => d.Date);
-            items.AddRange(await decks.Take(50).ToListAsync());
+            items.AddRange(await open.OrderByDescending(a => a.StartedAt).Take(50).Select(a => new HistoryItemDto
+            {
+                ItemId = a.TestId,
+                Title = a.Test.Title,
+                Topic = a.Test.Topic,
+                AttemptId = a.Id,
+                Unfinished = true,
+                AnsweredCount = a.Answers.Count,
+                QuestionCount = a.Test.Questions.Count,
+                Date = a.StartedAt
+            }).ToListAsync());
         }
 
         var ordered = sort == "old" ? items.OrderBy(i => i.Date) : items.OrderByDescending(i => i.Date);

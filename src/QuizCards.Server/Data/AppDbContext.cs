@@ -14,7 +14,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<AttemptAnswer> AttemptAnswers => Set<AttemptAnswer>();
     public DbSet<Deck> Decks => Set<Deck>();
     public DbSet<Card> Cards => Set<Card>();
-    public DbSet<CardProgress> CardProgress => Set<CardProgress>();
     public DbSet<SavedItem> SavedItems => Set<SavedItem>();
     public DbSet<TestAccess> TestAccesses => Set<TestAccess>();
     public DbSet<Group> Groups => Set<Group>();
@@ -86,14 +85,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasOne<Test>().WithMany().HasForeignKey(d => d.SourceTestId).OnDelete(DeleteBehavior.SetNull);
             e.HasMany(d => d.Cards).WithOne().HasForeignKey(c => c.DeckId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(d => d.AuthorId);
-        });
-
-        b.Entity<CardProgress>(e =>
-        {
-            e.HasKey(p => new { p.UserId, p.CardId });
-            e.HasOne(p => p.Card).WithMany().HasForeignKey(p => p.CardId).OnDelete(DeleteBehavior.Cascade);
-            e.HasOne<Profile>().WithMany().HasForeignKey(p => p.UserId);
-            e.HasIndex(p => new { p.UserId, p.DueAt });
         });
 
         b.Entity<TestAccess>(e =>
