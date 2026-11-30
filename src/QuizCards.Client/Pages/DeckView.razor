@@ -3,7 +3,7 @@
 @inject NavigationManager Nav
 @inject ConfirmService Confirm
 
-<PageTitle>@(deck?.Title ?? "Набір карток") — QuizCards</PageTitle>
+<PageTitle>@(deck?.Title ?? L.T("Набір карток")) — QuizCards</PageTitle>
 
 <ErrorAlert Message="@error" />
 
@@ -16,7 +16,7 @@ else
     <div class="box test-hero">
         @if (deck.IsMine)
         {
-            <a class="btn test-hero-edit" href="/decks/@deck.Id/edit">Редагувати</a>
+            <a class="btn test-hero-edit" href="/decks/@deck.Id/edit">@L.T("Редагувати")</a>
         }
 
         <div class="test-hero-main">
@@ -33,15 +33,15 @@ else
 
             <div class="test-hero-info">
                 <h1>@deck.Title</h1>
-                @if (!string.IsNullOrEmpty(deck.Description)) { <p class="test-hero-desc">Опис: @deck.Description</p> }
+                @if (!string.IsNullOrEmpty(deck.Description)) { <p class="test-hero-desc">@L.T("Опис:") @deck.Description</p> }
                 <dl class="test-hero-facts">
-                    <div><dt>Автор:</dt><dd>@deck.AuthorName</dd></div>
-                    <div><dt>Тема:</dt><dd>@(string.IsNullOrEmpty(deck.Topic) ? "—" : deck.Topic)</dd></div>
-                    <div><dt>Карток:</dt><dd>@deck.CardCount</dd></div>
-                    <div><dt>Статус:</dt><dd><span class="badge">@Names.Of(deck.Visibility)</span></dd></div>
+                    <div><dt>@L.T("Автор:")</dt><dd>@deck.AuthorName</dd></div>
+                    <div><dt>@L.T("Тема:")</dt><dd>@(string.IsNullOrEmpty(deck.Topic) ? "—" : L.T(deck.Topic))</dd></div>
+                    <div><dt>@L.T("Карток:")</dt><dd>@deck.CardCount</dd></div>
+                    <div><dt>@L.T("Статус:")</dt><dd><span class="badge">@Names.Of(deck.Visibility)</span></dd></div>
                     @if (deck.SourceTestId is Guid testId)
                     {
-                        <div><dt>Джерело:</dt><dd><a href="/tests/@testId">створено з тесту</a></dd></div>
+                        <div><dt>@L.T("Джерело:")</dt><dd><a href="/tests/@testId">@L.T("створено з тесту")</a></dd></div>
                     }
                 </dl>
             </div>
@@ -51,23 +51,23 @@ else
             <div class="row">
                 @if (!deck.IsMine)
                 {
-                    <button class="btn" @onclick="ToggleSave" disabled="@busy">@(deck.IsSaved ? "Прибрати з вподобаних" : "♥ Вподобати")</button>
+                    <button class="btn" @onclick="ToggleSave" disabled="@busy">@(deck.IsSaved ? L.T("Прибрати з вподобаних") : L.T("♥ Вподобати"))</button>
                 }
             </div>
             <div class="row">
-                <a class="btn primary" href="/decks/@deck.Id/study">Вчити</a>
+                <a class="btn primary" href="/decks/@deck.Id/study">@L.T("Вчити")</a>
                 @if (deck.IsMine)
                 {
-                    <button class="btn danger" @onclick="Delete" disabled="@busy">Видалити</button>
+                    <button class="btn danger" @onclick="Delete" disabled="@busy">@L.T("Видалити")</button>
                 }
             </div>
         </div>
     </div>
 
-    <h2>Картки</h2>
+    <h2>@L.T("Картки")</h2>
     <div class="box">
         <table>
-            <tr><th class="num-col">№</th><th>Питання</th><th>Відповідь</th></tr>
+            <tr><th class="num-col">№</th><th>@L.T("Питання")</th><th>@L.T("Відповідь")</th></tr>
             @foreach (var (c, i) in deck.Cards.Select((c, i) => (c, i)))
             {
                 <tr>
@@ -113,7 +113,7 @@ else
 
     async Task Delete()
     {
-        if (!await Confirm.ConfirmAsync("Видалити набір разом із прогресом вивчення?", "Видалити набір", "Видалити", danger: true)) return;
+        if (!await Confirm.ConfirmAsync(L.T("Видалити набір разом із прогресом вивчення?"), L.T("Видалити набір"), L.T("Видалити"), danger: true)) return;
         busy = true;
         try
         {

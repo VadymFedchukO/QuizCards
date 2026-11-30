@@ -7,10 +7,10 @@
         <img class="cover deck-cover" src="@Deck.CoverUrl" alt="" />
     }
     <div class="item-card-top">
-        <span class="badge">Картки</span>
+        <span class="badge">@L.T("Картки")</span>
         <button type="button" class="like-btn @(Deck.IsSaved ? "liked" : "")" disabled="@busy"
-                title="@(Deck.IsSaved ? "Прибрати з вподобаних" : "Додати у вподобані")"
-                aria-label="@(Deck.IsSaved ? "Прибрати з вподобаних" : "Додати у вподобані")"
+                title="@(Deck.IsSaved ? L.T("Прибрати з вподобаних") : L.T("Додати у вподобані"))"
+                aria-label="@(Deck.IsSaved ? L.T("Прибрати з вподобаних") : L.T("Додати у вподобані"))"
                 aria-pressed="@(Deck.IsSaved ? "true" : "false")"
                 @onclick="ToggleLike" @onclick:preventDefault @onclick:stopPropagation>
             <Icon Name="heart" />
@@ -19,13 +19,13 @@
     <h3>@Deck.Title</h3>
     @if (ShowTopic && !string.IsNullOrEmpty(Deck.Topic))
     {
-        <span class="muted">Тема: @Deck.Topic</span>
+        <span class="muted">@L.T("Тема:") @L.T(Deck.Topic ?? "")</span>
     }
     @if (!string.IsNullOrEmpty(Deck.Description))
     {
         <span class="muted deck-desc">@Deck.Description</span>
     }
-    <span class="muted">@Deck.CardCount карт. · @Deck.AuthorName</span>
+    <span class="muted">@Deck.CardCount @L.T("карт.") · @Deck.AuthorName</span>
     @if (ChildContent is not null)
     {
         <div class="item-card-foot">@ChildContent</div>

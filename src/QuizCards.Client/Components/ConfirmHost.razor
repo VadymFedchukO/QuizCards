@@ -7,12 +7,12 @@
     <div class="modal-backdrop" @onclick="() => Confirm.Close(false)">
         <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text"
              @onclick:stopPropagation @onkeydown="OnKey">
-            <h3 id="confirm-title" class="modal-title">@c.Title</h3>
-            <p id="confirm-text" class="modal-text">@c.Message</p>
+            <h3 id="confirm-title" class="modal-title">@L.T(c.Title)</h3>
+            <p id="confirm-text" class="modal-text">@L.T(c.Message)</p>
             <div class="modal-actions">
-                <button type="button" class="btn" @onclick="() => Confirm.Close(false)">@c.CancelText</button>
+                <button type="button" class="btn" @onclick="() => Confirm.Close(false)">@L.T(c.CancelText)</button>
                 <button type="button" class="btn @(c.Danger ? "danger-solid" : "primary")" @ref="okButton"
-                        @onclick="() => Confirm.Close(true)">@c.OkText</button>
+                        @onclick="() => Confirm.Close(true)">@L.T(c.OkText)</button>
             </div>
         </div>
     </div>

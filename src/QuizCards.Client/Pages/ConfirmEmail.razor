@@ -5,12 +5,12 @@
 @inject AuthService Auth
 @inject NavigationManager Nav
 
-<PageTitle>Підтвердження пошти — QuizCards</PageTitle>
+<PageTitle>@L.T("Підтвердження пошти — QuizCards")</PageTitle>
 
-<h1>Підтвердження пошти</h1>
+<h1>@L.T("Підтвердження пошти")</h1>
     <p class="auth-subtitle">
-        Ми надіслали 6-значний код на <b>@Email</b>.<br />
-        <span class="muted">Код діє 10 хвилин.</span>
+        @L.T("Ми надіслали 6-значний код на") <b>@Email</b>.<br />
+        <span class="muted">@L.T("Код діє 10 хвилин.")</span>
     </p>
 
     <ErrorAlert @bind-Message="error" />
@@ -18,25 +18,25 @@
 
     <form @onsubmit="Verify">
         <div class="field">
-            <label for="code">Код із листа</label>
+            <label for="code">@L.T("Код із листа")</label>
             <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6"
                    class="code-input" placeholder="000000" @bind="code" @bind:event="oninput" @bind:after="OnCodeChanged" />
         </div>
-        <button class="btn primary full big" type="submit" disabled="@busy">Підтвердити</button>
+        <button class="btn primary full big" type="submit" disabled="@busy">@L.T("Підтвердити")</button>
     </form>
 
     <p class="auth-footer">
-        Лист не прийшов? Перевірте папку «Спам» або
+        @L.T("Лист не прийшов? Перевірте папку «Спам» або")
         @if (cooldown > 0)
         {
-            <span class="muted">надішліть повторно через @cooldown с</span>
+            <span class="muted">@L.F("надішліть повторно через {0} с", cooldown)</span>
         }
         else
         {
-            <a href="" @onclick="Resend" @onclick:preventDefault>надішліть повторно</a>
+            <a href="" @onclick="Resend" @onclick:preventDefault>@L.T("надішліть повторно")</a>
         }
     </p>
-    <p class="auth-footer"><a href="/login">Назад до входу</a></p>
+    <p class="auth-footer"><a href="/login">@L.T("Назад до входу")</a></p>
 
 @code {
     [SupplyParameterFromQuery] public string? Email { get; set; }
@@ -75,7 +75,7 @@
     {
         error = info = null;
         var digits = new string((code ?? "").Where(char.IsDigit).ToArray());
-        if (digits.Length != 6) { error = "Код складається з 6 цифр."; return; }
+        if (digits.Length != 6) { error = L.T("Код складається з 6 цифр."); return; }
 
         busy = true;
         var result = await Auth.VerifyCodeAsync(Email!, digits);
@@ -107,7 +107,7 @@
 
         if (result is null)
         {
-            info = "Новий код надіслано. Попередній код більше не діє.";
+            info = L.T("Новий код надіслано. Попередній код більше не діє.");
             code = "";
             StartCooldown();
         }

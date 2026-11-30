@@ -38,7 +38,7 @@ public class ApiClient(HttpClient http, AuthService auth, NavigationManager nav)
     public async Task<string> UploadImageAsync(IBrowserFile file)
     {
         const long maxSize = 5 * 1024 * 1024;
-        if (file.Size > maxSize) throw new ApiException("Файл більший за 5 МБ.", HttpStatusCode.BadRequest);
+        if (file.Size > maxSize) throw new ApiException(L.T("Файл більший за 5 МБ."), HttpStatusCode.BadRequest);
 
         var content = new MultipartFormDataContent();
         var fileContent = new StreamContent(file.OpenReadStream(maxSize));
@@ -65,14 +65,14 @@ public class ApiClient(HttpClient http, AuthService auth, NavigationManager nav)
         }
         catch (HttpRequestException)
         {
-            throw new ApiException("Немає з'єднання з сервером.", HttpStatusCode.ServiceUnavailable);
+            throw new ApiException(L.T("Немає з'єднання з сервером."), HttpStatusCode.ServiceUnavailable);
         }
 
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
             await auth.LogoutAsync();
             nav.NavigateTo("/login");
-            throw new ApiException("Сеанс завершився, увійдіть знову.", response.StatusCode);
+            throw new ApiException(L.T("Сеанс завершився, увійдіть знову."), response.StatusCode);
         }
 
         if (!response.IsSuccessStatusCode)
@@ -93,15 +93,16 @@ public class ApiClient(HttpClient http, AuthService auth, NavigationManager nav)
         try
         {
             var error = await response.Content.ReadFromJsonAsync<ApiError>();
-            if (!string.IsNullOrWhiteSpace(error?.Message)) return error;
+            // Сервер відповідає українською — перекладаємо, якщо обрано англійську.
+            if (!string.IsNullOrWhiteSpace(error?.Message)) return error with { Message = L.Server(error.Message) };
         }
         catch { /* відповідь не у форматі JSON */ }
 
         return new ApiError(response.StatusCode switch
         {
-            HttpStatusCode.NotFound => "Не знайдено.",
-            HttpStatusCode.Forbidden => "Немає доступу.",
-            _ => $"Помилка сервера ({(int)response.StatusCode})."
+            HttpStatusCode.NotFound => L.T("Не знайдено."),
+            HttpStatusCode.Forbidden => L.T("Немає доступу."),
+            _ => L.F("Помилка сервера ({0}).", (int)response.StatusCode)
         });
     }
 }

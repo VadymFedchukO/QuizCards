@@ -140,7 +140,7 @@ public class AuthService(HttpClient http, IJSRuntime js) : AuthenticationStatePr
         }
         catch (HttpRequestException)
         {
-            return new ApiError("Немає з'єднання з сервером.");
+            return new ApiError(L.T("Немає з'єднання з сервером."));
         }
     }
 
@@ -187,7 +187,7 @@ public class AuthService(HttpClient http, IJSRuntime js) : AuthenticationStatePr
         }
         catch (HttpRequestException)
         {
-            return (null, new ApiError("Немає з'єднання з сервером."));
+            return (null, new ApiError(L.T("Немає з'єднання з сервером.")));
         }
     }
 

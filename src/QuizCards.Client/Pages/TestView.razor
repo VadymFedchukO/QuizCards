@@ -3,7 +3,7 @@
 @inject NavigationManager Nav
 @inject ConfirmService Confirm
 
-<PageTitle>@(test?.Title ?? "Тест") — QuizCards</PageTitle>
+<PageTitle>@(test?.Title ?? L.T("Тест")) — QuizCards</PageTitle>
 
 <ErrorAlert Message="@error" />
 
@@ -15,14 +15,14 @@ else if (test.Locked)
 {
     <div class="box" style="max-width:460px">
         <h1>@test.Title</h1>
-        <p class="muted">Автор: @test.AuthorName</p>
-        <p>Цей тест приватний. Введіть пароль, який вам повідомив автор.</p>
+        <p class="muted">@L.T("Автор:") @test.AuthorName</p>
+        <p>@L.T("Цей тест приватний. Введіть пароль, який вам повідомив автор.")</p>
         <form @onsubmit="Unlock" @onsubmit:preventDefault>
             <div class="field">
-                <label for="test-password">Пароль</label>
+                <label for="test-password">@L.T("Пароль")</label>
                 <PasswordInput Id="test-password" Autocomplete="off" @bind-Value="password" />
             </div>
-            <button type="submit" class="btn primary" disabled="@(busy || string.IsNullOrWhiteSpace(password))">Відкрити тест</button>
+            <button type="submit" class="btn primary" disabled="@(busy || string.IsNullOrWhiteSpace(password))">@L.T("Відкрити тест")</button>
         </form>
     </div>
 }
@@ -31,7 +31,7 @@ else
     <div class="box test-hero">
         @if (test.IsMine)
         {
-            <a class="btn test-hero-edit" href="/tests/@test.Id/edit">Редагувати</a>
+            <a class="btn test-hero-edit" href="/tests/@test.Id/edit">@L.T("Редагувати")</a>
         }
 
         <div class="test-hero-main">
@@ -47,11 +47,11 @@ else
 
                 @if (test.IsMine)
                 {
-                    <div class="test-hero-code" title="Поділіться кодом, щоб інші могли знайти тест">
-                        <span class="muted">Код доступу:</span>
+                    <div class="test-hero-code" title="@L.T("Поділіться кодом, щоб інші могли знайти тест")">
+                        <span class="muted">@L.T("Код доступу:")</span>
                         <b>@test.AccessCode</b>
                         <button class="btn icon-btn" @onclick="RegenerateCode" disabled="@busy"
-                                title="Згенерувати новий код" aria-label="Згенерувати новий код доступу">
+                                title="@L.T("Згенерувати новий код")" aria-label="@L.T("Згенерувати новий код доступу")">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M21 12a9 9 0 0 1-15.5 6.2L3 16" /><path d="M3 21v-5h5" />
                                 <path d="M3 12a9 9 0 0 1 15.5-6.2L21 8" /><path d="M21 3v5h-5" />
@@ -63,25 +63,25 @@ else
 
             <div class="test-hero-info">
                 <h1>@test.Title</h1>
-                @if (!string.IsNullOrEmpty(test.Description)) { <p class="test-hero-desc">Опис: @test.Description</p> }
+                @if (!string.IsNullOrEmpty(test.Description)) { <p class="test-hero-desc">@L.T("Опис:") @test.Description</p> }
                 <dl class="test-hero-facts">
-                    <div><dt>Автор:</dt><dd>@test.AuthorName</dd></div>
-                    <div><dt>Тема:</dt><dd>@(string.IsNullOrEmpty(test.Topic) ? "—" : test.Topic)</dd></div>
-                    <div><dt>Запитань:</dt><dd>@test.QuestionCount</dd></div>
-                    <div><dt>Тривалість:</dt><dd>@(test.TimeLimitSeconds is int sec ? DurationPicker.Format(sec) : "без обмеження")</dd></div>
-                    <div><dt>Кіл. спроб:</dt><dd>@AttemptsText</dd></div>
-                    <div><dt>Статус:</dt><dd><span class="badge">@Names.Of(test.Visibility)</span></dd></div>
+                    <div><dt>@L.T("Автор:")</dt><dd>@test.AuthorName</dd></div>
+                    <div><dt>@L.T("Тема:")</dt><dd>@(string.IsNullOrEmpty(test.Topic) ? "—" : L.T(test.Topic))</dd></div>
+                    <div><dt>@L.T("Запитань:")</dt><dd>@test.QuestionCount</dd></div>
+                    <div><dt>@L.T("Тривалість:")</dt><dd>@(test.TimeLimitSeconds is int sec ? DurationPicker.Format(sec) : L.T("без обмеження"))</dd></div>
+                    <div><dt>@L.T("Кіл. спроб:")</dt><dd>@AttemptsText</dd></div>
+                    <div><dt>@L.T("Статус:")</dt><dd><span class="badge">@Names.Of(test.Visibility)</span></dd></div>
                     @if (test.IsMine && test.Visibility == Visibility.Password)
                     {
                         <div>
-                            <dt>Пароль:</dt>
+                            <dt>@L.T("Пароль:")</dt>
                             @if (test.Password is string pwd)
                             {
                                 <dd class="test-hero-password">
                                     <span>@(showPassword ? pwd : new string('*', 5))</span>
                                     <button type="button" class="eye" @onclick="() => showPassword = !showPassword"
-                                            title="@(showPassword ? "Сховати пароль" : "Показати пароль")"
-                                            aria-label="@(showPassword ? "Сховати пароль" : "Показати пароль")">
+                                            title="@(showPassword ? L.T("Сховати пароль") : L.T("Показати пароль"))"
+                                            aria-label="@(showPassword ? L.T("Сховати пароль") : L.T("Показати пароль"))">
                                         @if (showPassword)
                                         {
                                             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -103,11 +103,11 @@ else
                             }
                             else if (test.HasPassword)
                             {
-                                <dd class="muted" style="font-weight:400">встановлено — задайте його ще раз у редакторі, щоб бачити тут</dd>
+                                <dd class="muted" style="font-weight:400">@L.T("встановлено — задайте його ще раз у редакторі, щоб бачити тут")</dd>
                             }
                             else
                             {
-                                <dd class="muted" style="font-weight:400">не встановлено</dd>
+                                <dd class="muted" style="font-weight:400">@L.T("не встановлено")</dd>
                             }
                         </div>
                     }
@@ -119,26 +119,26 @@ else
             <div class="row">
                 @if (test.IsMine)
                 {
-                    <a class="btn" href="/tests/@test.Id/analytics">Статистика</a>
+                    <a class="btn" href="/tests/@test.Id/analytics">@L.T("Статистика")</a>
                 }
                 else
                 {
-                    <button class="btn" @onclick="ToggleSave" disabled="@busy">@(test.IsSaved ? "Прибрати з вподобаних" : "♥ Вподобати")</button>
+                    <button class="btn" @onclick="ToggleSave" disabled="@busy">@(test.IsSaved ? L.T("Прибрати з вподобаних") : L.T("♥ Вподобати"))</button>
                 }
-                <button class="btn" @onclick="Copy" disabled="@busy">Створити копію</button>
+                <button class="btn" @onclick="Copy" disabled="@busy">@L.T("Створити копію")</button>
             </div>
             <div class="row">
                 @if (test.InProgressAttemptId is Guid attemptId)
                 {
-                    <a class="btn primary" href="/attempts/@attemptId">Продовжити проходження</a>
+                    <a class="btn primary" href="/attempts/@attemptId">@L.T("Продовжити проходження")</a>
                 }
                 else
                 {
-                    <button class="btn primary" @onclick="Start" disabled="@(busy || LimitReached)">Почати тест</button>
+                    <button class="btn primary" @onclick="Start" disabled="@(busy || LimitReached)">@L.T("Почати тест")</button>
                 }
                 @if (test.IsMine)
                 {
-                    <button class="btn danger" @onclick="Delete" disabled="@busy">Видалити</button>
+                    <button class="btn danger" @onclick="Delete" disabled="@busy">@L.T("Видалити")</button>
                 }
             </div>
         </div>
@@ -157,9 +157,9 @@ else
     bool LimitReached => test?.MaxAttempts is int max && !test.IsMine && test.AttemptsUsed >= max;
 
     // Автору і тому, хто ще не проходив, — просто ліміт; «2 з 3» — лише учаснику, який уже має спроби.
-    string AttemptsText => test?.MaxAttempts is not int max ? "без обмеження"
+    string AttemptsText => test?.MaxAttempts is not int max ? L.T("без обмеження")
         : test.IsMine || test.AttemptsUsed == 0 ? max.ToString()
-        : $"{test.AttemptsUsed} з {max}";
+        : L.F("{0} з {1}", test.AttemptsUsed, max);
 
     protected override async Task OnParametersSetAsync()
     {
@@ -200,7 +200,7 @@ else
 
     async Task RegenerateCode()
     {
-        if (!await Confirm.ConfirmAsync("Згенерувати новий код доступу? Старий код перестане працювати.", "Новий код доступу", "Згенерувати")) return;
+        if (!await Confirm.ConfirmAsync(L.T("Згенерувати новий код доступу? Старий код перестане працювати."), L.T("Новий код доступу"), L.T("Згенерувати"))) return;
         await Run(async () => test!.AccessCode = await Api.PostAsync<string>($"api/tests/{Id}/code"));
     }
 
@@ -213,7 +213,7 @@ else
 
     async Task Delete()
     {
-        if (!await Confirm.ConfirmAsync("Видалити тест разом із результатами? Цю дію не можна скасувати.", "Видалити тест", "Видалити", danger: true)) return;
+        if (!await Confirm.ConfirmAsync(L.T("Видалити тест разом із результатами? Цю дію не можна скасувати."), L.T("Видалити тест"), L.T("Видалити"), danger: true)) return;
         await Run(async () =>
         {
             await Api.DeleteAsync($"api/tests/{Id}");

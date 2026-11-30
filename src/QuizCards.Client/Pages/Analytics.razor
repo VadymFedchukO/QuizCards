@@ -1,7 +1,7 @@
 @page "/tests/{Id:guid}/analytics"
 @inject ApiClient Api
 
-<PageTitle>Статистика — QuizCards</PageTitle>
+<PageTitle>@L.T("Статистика — QuizCards")</PageTitle>
 
 <ErrorAlert Message="@error" />
 
@@ -11,24 +11,24 @@
 }
 else
 {
-    <h1>Статистика: @data.Title</h1>
-    <p><a href="/tests/@data.TestId">← До тесту</a></p>
+    <h1>@L.T("Статистика:") @data.Title</h1>
+    <p><a href="/tests/@data.TestId">@L.T("← До тесту")</a></p>
 
     <div class="stats">
-        <div class="stat"><b>@data.AttemptCount</b><span class="muted">завершених спроб</span></div>
-        <div class="stat"><b>@data.AveragePercent %</b><span class="muted">середній результат</span></div>
-        <div class="stat"><b>@(data.AverageSeconds is int avg ? DurationPicker.Format(avg) : "—")</b><span class="muted">середній час проходження</span></div>
-        <div class="stat"><b>@data.Questions.Count(q => q.IsHard)</b><span class="muted">складних запитань</span></div>
+        <div class="stat"><b>@data.AttemptCount</b><span class="muted">@L.T("завершених спроб")</span></div>
+        <div class="stat"><b>@data.AveragePercent %</b><span class="muted">@L.T("середній результат")</span></div>
+        <div class="stat"><b>@(data.AverageSeconds is int avg ? DurationPicker.Format(avg) : "—")</b><span class="muted">@L.T("середній час проходження")</span></div>
+        <div class="stat"><b>@data.Questions.Count(q => q.IsHard)</b><span class="muted">@L.T("складних запитань")</span></div>
     </div>
 
     @if (data.AttemptCount == 0)
     {
-        <p class="muted" style="margin-top:16px">Тест ще ніхто не пройшов.</p>
+        <p class="muted" style="margin-top:16px">@L.T("Тест ще ніхто не пройшов.")</p>
     }
     else
     {
         @* Розподіл результатів: стовпчики за діапазонами відсотків *@
-        <h2>Розподіл результатів</h2>
+        <h2>@L.T("Розподіл результатів")</h2>
         <div class="box">
             <div class="bars">
                 @for (int i = 0; i < data.Distribution.Length; i++)
@@ -44,11 +44,11 @@ else
             </div>
         </div>
 
-        <h2>Запитання</h2>
-        <p class="muted">Червоним позначено запитання, на які правильно відповіли менше половини учасників.</p>
+        <h2>@L.T("Запитання")</h2>
+        <p class="muted">@L.T("Червоним позначено запитання, на які правильно відповіли менше половини учасників.")</p>
         <div class="box">
             <table>
-                <tr><th>№</th><th>Запитання</th><th>Відповідей</th><th>Правильно</th></tr>
+                <tr><th>№</th><th>@L.T("Запитання")</th><th>@L.T("Відповідей")</th><th>@L.T("Правильно")</th></tr>
                 @foreach (var q in data.Questions)
                 {
                     <tr>
@@ -66,10 +66,10 @@ else
             </table>
         </div>
 
-        <h2>Учасники</h2>
+        <h2>@L.T("Учасники")</h2>
         <div class="box">
             <table>
-                <tr><th>Учасник</th><th>Бали</th><th>%</th><th>Час</th><th>Дата</th></tr>
+                <tr><th>@L.T("Учасник")</th><th>@L.T("Бали")</th><th>%</th><th>@L.T("Час")</th><th>@L.T("Дата")</th></tr>
                 @foreach (var a in data.Attempts)
                 {
                     <tr>

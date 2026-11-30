@@ -7,21 +7,21 @@
         <img class="cover" src="@Test.CoverUrl" alt="" />
     }
     <div class="item-card-top">
-        <span class="badge">Тест</span>
+        <span class="badge">@L.T("Тест")</span>
         <button type="button" class="like-btn @(Test.IsSaved ? "liked" : "")" disabled="@busy"
-                title="@(Test.IsSaved ? "Прибрати з вподобаних" : "Додати у вподобані")"
-                aria-label="@(Test.IsSaved ? "Прибрати з вподобаних" : "Додати у вподобані")"
+                title="@(Test.IsSaved ? L.T("Прибрати з вподобаних") : L.T("Додати у вподобані"))"
+                aria-label="@(Test.IsSaved ? L.T("Прибрати з вподобаних") : L.T("Додати у вподобані"))"
                 aria-pressed="@(Test.IsSaved ? "true" : "false")"
                 @onclick="ToggleLike" @onclick:preventDefault @onclick:stopPropagation>
             <Icon Name="heart" />
         </button>
     </div>
-    <h3>@if (ShowTitleLabel) { <span class="title-label">Назва: </span> }@Test.Title</h3>
+    <h3>@if (ShowTitleLabel) { <span class="title-label">@L.T("Назва:") </span> }@Test.Title</h3>
     @if (ShowTopic && !string.IsNullOrEmpty(Test.Topic))
     {
-        <span class="muted">Тема: @Test.Topic</span>
+        <span class="muted">@L.T("Тема:") @L.T(Test.Topic ?? "")</span>
     }
-    <span class="muted">@Test.QuestionCount запит. · @Test.AuthorName</span>
+    <span class="muted">@Test.QuestionCount @L.T("запит.") · @Test.AuthorName</span>
     @if (ChildContent is not null)
     {
         <div class="item-card-foot">@ChildContent</div>

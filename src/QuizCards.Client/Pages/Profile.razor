@@ -4,9 +4,9 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
-<PageTitle>Профіль — QuizCards</PageTitle>
+<PageTitle>@L.T("Профіль — QuizCards")</PageTitle>
 
-<h1>Профіль</h1>
+<h1>@L.T("Профіль")</h1>
 <ErrorAlert Message="@error" />
 
 @if (profile is null)
@@ -16,7 +16,7 @@
 else
 {
     <div class="box profile-head">
-        <label class="avatar-edit @(uploading ? "busy" : "")" title="Змінити фото">
+        <label class="avatar-edit @(uploading ? "busy" : "")" title="@L.T("Змінити фото")">
             @if (!string.IsNullOrEmpty(profile.AvatarUrl))
             {
                 <img class="avatar" src="@profile.AvatarUrl" alt="" />
@@ -37,7 +37,7 @@ else
             <div class="user-id-line">
                 <span class="muted">ID:</span>
                 <code class="user-id" title="@profile.PublicId">@profile.PublicId</code>
-                <button class="icon-btn @(idCopied ? "ok" : "")" title="@(idCopied ? "Скопійовано" : "Скопіювати ID")" @onclick="CopyId">
+                <button class="icon-btn @(idCopied ? "ok" : "")" title="@(idCopied ? L.T("Скопійовано") : L.T("Скопіювати ID"))" @onclick="CopyId">
                     @if (idCopied)
                     {
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
@@ -52,11 +52,11 @@ else
             {
                 <div class="name-edit">
                     <input type="text" @bind="nameDraft" @bind:event="oninput" @onkeydown="NameKey"
-                           maxlength="80" aria-label="Ім'я" autofocus />
-                    <button class="icon-btn ok" title="Зберегти" @onclick="SaveName" disabled="@busy">
+                           maxlength="80" aria-label="@L.T("Ім'я")" autofocus />
+                    <button class="icon-btn ok" title="@L.T("Зберегти")" @onclick="SaveName" disabled="@busy">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
                     </button>
-                    <button class="icon-btn" title="Скасувати" @onclick="CancelName" disabled="@busy">
+                    <button class="icon-btn" title="@L.T("Скасувати")" @onclick="CancelName" disabled="@busy">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
                     </button>
                 </div>
@@ -65,25 +65,25 @@ else
             {
                 <div class="name-line">
                     <b>@profile.DisplayName</b>
-                    <button class="icon-btn" title="Змінити ім'я" @onclick="StartEditName">
+                    <button class="icon-btn" title="@L.T("Змінити ім'я")" @onclick="StartEditName">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
                     </button>
                 </div>
             }
             <span class="muted">@profile.Email</span>
-            @if (uploading) { <span class="muted small-note">Завантаження фото…</span> }
+            @if (uploading) { <span class="muted small-note">@L.T("Завантаження фото…")</span> }
             @if (!string.IsNullOrEmpty(profile.AvatarUrl) && !uploading)
             {
-                <button class="link-btn small-note" @onclick="RemoveAvatar" disabled="@busy">Прибрати фото</button>
+                <button class="link-btn small-note" @onclick="RemoveAvatar" disabled="@busy">@L.T("Прибрати фото")</button>
             }
         </div>
 
-        <button class="btn danger profile-logout" @onclick="Logout">Вийти з акаунта</button>
+        <button class="btn danger profile-logout" @onclick="Logout">@L.T("Вийти з акаунта")</button>
     </div>
 
     <div class="section-head">
-        <h2>Аналітика</h2>
-        <button class="btn small" @onclick="ToggleStats">@(statsHidden ? "Показати" : "Приховати")</button>
+        <h2>@L.T("Аналітика")</h2>
+        <button class="btn small" @onclick="ToggleStats">@(statsHidden ? L.T("Показати") : L.T("Приховати"))</button>
     </div>
     @if (!statsHidden)
     {
@@ -95,41 +95,41 @@ else
         {
             <div class="stat-tiles">
                 <div class="stat-tile">
-                    <span class="stat-label">Час за вивченням</span>
+                    <span class="stat-label">@L.T("Час за вивченням")</span>
                     <span class="stat-value">@Duration(stats.StudySeconds)</span>
-                    <span class="stat-sub">у тестах</span>
+                    <span class="stat-sub">@L.T("у тестах")</span>
                 </div>
                 <div class="stat-tile">
-                    <span class="stat-label">Пройдено тестів</span>
+                    <span class="stat-label">@L.T("Пройдено тестів")</span>
                     <span class="stat-value">@stats.TestsPassed</span>
-                    <span class="stat-sub">@stats.AttemptsCount @Plural(stats.AttemptsCount, "спроба", "спроби", "спроб")</span>
+                    <span class="stat-sub">@stats.AttemptsCount @Plural(stats.AttemptsCount, L.T("спроба"), L.T("спроби"), L.T("спроб"))</span>
                 </div>
                 <div class="stat-tile">
-                    <span class="stat-label">Улюблена тема</span>
+                    <span class="stat-label">@L.T("Улюблена тема")</span>
                     @if (stats.FavoriteTopic is null)
                     {
                         <span class="stat-value muted">—</span>
-                        <span class="stat-sub">ще немає даних</span>
+                        <span class="stat-sub">@L.T("ще немає даних")</span>
                     }
                     else
                     {
-                        <span class="stat-value stat-text" title="@stats.FavoriteTopic">@stats.FavoriteTopic</span>
-                        <span class="stat-sub">@stats.FavoriteTopicAttempts @Plural(stats.FavoriteTopicAttempts, "спроба", "спроби", "спроб")</span>
+                        <span class="stat-value stat-text" title="@L.T(stats.FavoriteTopic)">@L.T(stats.FavoriteTopic)</span>
+                        <span class="stat-sub">@stats.FavoriteTopicAttempts @Plural(stats.FavoriteTopicAttempts, L.T("спроба"), L.T("спроби"), L.T("спроб"))</span>
                     }
                 </div>
                 <div class="stat-tile">
-                    <span class="stat-label">Власні тести / флешкартки</span>
+                    <span class="stat-label">@L.T("Власні тести / флешкартки")</span>
                     <span class="stat-value">@stats.MyTests / @stats.MyDecks</span>
-                    <span class="stat-sub">тестів / наборів карток</span>
+                    <span class="stat-sub">@L.T("тестів / наборів карток")</span>
                 </div>
             </div>
         }
     }
 
-    <h2>Історія проходжень</h2>
+    <h2>@L.T("Історія проходжень")</h2>
     <div class="segmented history-tabs">
-        <button class="@(showArchive ? "" : "on")" @onclick="() => SwitchTab(false)">Історія</button>
-        <button class="@(showArchive ? "on" : "")" @onclick="() => SwitchTab(true)">Архів</button>
+        <button class="@(showArchive ? "" : "on")" @onclick="() => SwitchTab(false)">@L.T("Історія")</button>
+        <button class="@(showArchive ? "on" : "")" @onclick="() => SwitchTab(true)">@L.T("Архів")</button>
     </div>
     <ErrorAlert Message="@historyError" />
 
@@ -139,13 +139,13 @@ else
     }
     else if (history.Count == 0)
     {
-        <p class="muted">@(showArchive ? "Архів порожній." : "Ви ще не проходили тестів.")</p>
+        <p class="muted">@(showArchive ? L.T("Архів порожній.") : L.T("Ви ще не проходили тестів."))</p>
     }
     else if (!showArchive)
     {
         <div class="box">
             <table class="history-table">
-                <tr><th>Тест</th><th>Найкращий</th><th>Останній</th><th>Спроб</th><th>Дата</th><th></th></tr>
+                <tr><th>@L.T("Тест")</th><th>@L.T("Найкращий")</th><th>@L.T("Останній")</th><th>@L.T("Спроб")</th><th>@L.T("Дата")</th><th></th></tr>
                 @foreach (var g in Groups().Take(visible))
                 {
                     var last = g[0];
@@ -161,9 +161,9 @@ else
                         <td>@g.Count</td>
                         <td class="muted">@Date(last.FinishedAt)</td>
                         <td class="actions">
-                            <button class="btn small" title="Перенести всі спроби цього тесту в архів" disabled="@busy"
+                            <button class="btn small" title="@L.T("Перенести всі спроби цього тесту в архів")" disabled="@busy"
                                     @onclick="() => ArchiveTest(last.TestId)"
-                                    @onclick:stopPropagation="true">В архів</button>
+                                    @onclick:stopPropagation="true">@L.T("В архів")</button>
                         </td>
                     </tr>
                     @if (open)
@@ -171,13 +171,13 @@ else
                         @foreach (var x in g)
                         {
                             <tr class="attempt-row">
-                                <td><a href="/results/@x.AttemptId">Спроба від @Date(x.FinishedAt)</a></td>
+                                <td><a href="/results/@x.AttemptId">@L.F("Спроба від {0}", Date(x.FinishedAt))</a></td>
                                 <td colspan="2">@Score(x) <span class="muted">(@x.Percent %)</span></td>
                                 <td></td>
                                 <td class="muted">@Date(x.FinishedAt)</td>
                                 <td class="actions">
-                                    <button class="btn small" title="Перенести цю спробу в архів" disabled="@busy"
-                                            @onclick="() => Archive(x.AttemptId)">В архів</button>
+                                    <button class="btn small" title="@L.T("Перенести цю спробу в архів")" disabled="@busy"
+                                            @onclick="() => Archive(x.AttemptId)">@L.T("В архів")</button>
                                 </td>
                             </tr>
                         }
@@ -189,10 +189,10 @@ else
     }
     else
     {
-        <p class="muted">Заархівовані спроби не показуються в історії, але нікуди не зникають — їх можна відновити.</p>
+        <p class="muted">@L.T("Заархівовані спроби не показуються в історії, але нікуди не зникають — їх можна відновити.")</p>
         <div class="box">
             <table class="history-table">
-                <tr><th>Тест</th><th>Бали</th><th>%</th><th>Пройдено</th><th>В архіві з</th><th></th></tr>
+                <tr><th>@L.T("Тест")</th><th>@L.T("Бали")</th><th>%</th><th>@L.T("Пройдено")</th><th>@L.T("В архіві з")</th><th></th></tr>
                 @foreach (var x in history.Take(visible))
                 {
                     <tr>
@@ -203,7 +203,7 @@ else
                         <td class="muted">@Date(x.ArchivedAt)</td>
                         <td class="actions">
                             <button class="btn small" disabled="@busy"
-                                    @onclick="() => Restore(x.AttemptId)">Відновити</button>
+                                    @onclick="() => Restore(x.AttemptId)">@L.T("Відновити")</button>
                         </td>
                     </tr>
                 }
@@ -257,15 +257,16 @@ else
 
     static string Duration(long seconds)
     {
-        if (seconds <= 0) return "0 хв";
-        if (seconds < 60) return "< 1 хв";
+        if (seconds <= 0) return L.T("0 хв");
+        if (seconds < 60) return L.T("< 1 хв");
         var t = TimeSpan.FromSeconds(seconds);
         var hours = (int)t.TotalHours;
-        return hours > 0 ? $"{hours} год {t.Minutes} хв" : $"{t.Minutes} хв";
+        return hours > 0 ? L.F("{0} год {1} хв", hours, t.Minutes) : L.F("{0} хв", t.Minutes);
     }
 
     static string Plural(int n, string one, string few, string many)
     {
+        if (L.IsEnglish) return n == 1 ? one : many;   // форми вже перекладені: «attempt» / «attempts»
         var m10 = n % 10; var m100 = n % 100;
         if (m10 == 1 && m100 != 11) return one;
         if (m10 is >= 2 and <= 4 && m100 is < 12 or > 14) return few;
@@ -279,7 +280,7 @@ else
         if (left > 0)
         {
             <div class="show-more">
-                <button class="btn" @onclick="ShowMore">Показати ще @Math.Min(left, PageSize)</button>
+                <button class="btn" @onclick="ShowMore">@L.F("Показати ще {0}", Math.Min(left, PageSize))</button>
             </div>
         }
     };
@@ -358,7 +359,7 @@ else
             await Task.Delay(1500);
             idCopied = false;
         }
-        catch (JSException) { error = "Не вдалося скопіювати ID."; }
+        catch (JSException) { error = L.T("Не вдалося скопіювати ID."); }
     }
 
     async Task NameKey(KeyboardEventArgs e)
@@ -370,7 +371,7 @@ else
     async Task SaveName()
     {
         var name = nameDraft.Trim();
-        if (name.Length == 0) { error = "Ім'я не може бути порожнім."; return; }
+        if (name.Length == 0) { error = L.T("Ім'я не може бути порожнім."); return; }
         if (name == profile!.DisplayName) { editingName = false; return; }
         if (await SaveProfile(name, profile.AvatarUrl)) editingName = false;
     }

@@ -4,19 +4,19 @@
 @inject AuthService Auth
 @inject NavigationManager Nav
 
-<PageTitle>Вхід — QuizCards</PageTitle>
+<PageTitle>@L.T("Вхід — QuizCards")</PageTitle>
 
-<h1>З поверненням</h1>
-<p class="auth-subtitle">Увійдіть, щоб продовжити навчання</p>
+<h1>@L.T("З поверненням")</h1>
+<p class="auth-subtitle">@L.T("Увійдіть, щоб продовжити навчання")</p>
 
 <ErrorAlert @bind-Message="error" />
 
 <GoogleButton />
-<div class="divider">або поштою</div>
+<div class="divider">@L.T("або поштою")</div>
 
 <form @onsubmit="Submit">
     <div class="field">
-        <label for="email">Електронна пошта</label>
+        <label for="email">@L.T("Електронна пошта")</label>
         <div class="input-icon">
             <Icon Name="mail" />
             <input id="email" type="email" autocomplete="email" placeholder="name@email.com" @bind="email" />
@@ -24,18 +24,18 @@
     </div>
     <div class="field">
         <div class="label-row">
-            <label for="password">Пароль</label>
-            <a href="/forgot@(string.IsNullOrWhiteSpace(email) ? "" : "?email=" + Uri.EscapeDataString(email.Trim()))">Забули пароль?</a>
+            <label for="password">@L.T("Пароль")</label>
+            <a href="/forgot@(string.IsNullOrWhiteSpace(email) ? "" : "?email=" + Uri.EscapeDataString(email.Trim()))">@L.T("Забули пароль?")</a>
         </div>
-        <PasswordInput Id="password" Placeholder="Введіть пароль" @bind-Value="password" />
+        <PasswordInput Id="password" Placeholder="@L.T("Введіть пароль")" @bind-Value="password" />
     </div>
     <div class="field">
-        <label class="check"><input type="checkbox" @bind="remember" /> Запам'ятати мене</label>
+        <label class="check"><input type="checkbox" @bind="remember" /> @L.T("Запам'ятати мене")</label>
     </div>
-    <button class="btn primary full big" type="submit" disabled="@busy">Увійти</button>
+    <button class="btn primary full big" type="submit" disabled="@busy">@L.T("Увійти")</button>
 </form>
 
-<p class="auth-footer">Ще не маєте акаунта? <a href="/register">Зареєструватися</a></p>
+<p class="auth-footer">@L.T("Ще не маєте акаунта?") <a href="/register">@L.T("Зареєструватися")</a></p>
 
 @code {
     [SupplyParameterFromQuery] public string? ReturnUrl { get; set; }
@@ -48,7 +48,7 @@
     protected override void OnInitialized()
     {
         if (ErrorCode == "google_disabled")
-            error = "Вхід через Google ще не налаштовано. Увійдіть поштою або попросіть адміністратора увімкнути Google у Supabase.";
+            error = L.T("Вхід через Google ще не налаштовано. Увійдіть поштою або попросіть адміністратора увімкнути Google у Supabase.");
     }
 
     async Task Submit()
@@ -56,7 +56,7 @@
         error = null;
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
         {
-            error = "Введіть пошту і пароль.";
+            error = L.T("Введіть пошту і пароль.");
             return;
         }
 

@@ -4,23 +4,23 @@
 <div class="duration-picker">
     <div class="dp-part">
         <input type="number" min="0" max="99" inputmode="numeric" placeholder="00"
-               value="@Show(h)" @onchange="e => Set(e, 0)" aria-label="Години" disabled="@Unlimited" />
-        <span>год</span>
+               value="@Show(h)" @onchange="e => Set(e, 0)" aria-label="@L.T("Години")" disabled="@Unlimited" />
+        <span>@L.T("год")</span>
     </div>
     <b class="dp-sep">:</b>
     <div class="dp-part">
         <input type="number" min="0" max="59" inputmode="numeric" placeholder="00"
-               value="@Show(m)" @onchange="e => Set(e, 1)" aria-label="Хвилини" disabled="@Unlimited" />
-        <span>хв</span>
+               value="@Show(m)" @onchange="e => Set(e, 1)" aria-label="@L.T("Хвилини")" disabled="@Unlimited" />
+        <span>@L.T("хв")</span>
     </div>
     <b class="dp-sep">:</b>
     <div class="dp-part">
         <input type="number" min="0" max="59" inputmode="numeric" placeholder="00"
-               value="@Show(s)" @onchange="e => Set(e, 2)" aria-label="Секунди" disabled="@Unlimited" />
-        <span>сек</span>
+               value="@Show(s)" @onchange="e => Set(e, 2)" aria-label="@L.T("Секунди")" disabled="@Unlimited" />
+        <span>@L.T("сек")</span>
     </div>
     <label class="check dp-unlimited">
-        <input type="checkbox" checked="@Unlimited" @onchange="Toggle" /> Без ліміту
+        <input type="checkbox" checked="@Unlimited" @onchange="Toggle" /> @L.T("Без ліміту")
     </label>
 </div>
 
@@ -81,9 +81,9 @@
     public static string Format(int seconds)
     {
         var parts = new List<string>();
-        if (seconds / 3600 > 0) parts.Add($"{seconds / 3600} год");
-        if (seconds % 3600 / 60 > 0) parts.Add($"{seconds % 3600 / 60} хв");
-        if (seconds % 60 > 0) parts.Add($"{seconds % 60} сек");
-        return parts.Count > 0 ? string.Join(" ", parts) : "0 сек";
+        if (seconds / 3600 > 0) parts.Add(L.F("{0} год", seconds / 3600));
+        if (seconds % 3600 / 60 > 0) parts.Add(L.F("{0} хв", seconds % 3600 / 60));
+        if (seconds % 60 > 0) parts.Add(L.F("{0} сек", seconds % 60));
+        return parts.Count > 0 ? string.Join(" ", parts) : L.T("0 сек");
     }
 }

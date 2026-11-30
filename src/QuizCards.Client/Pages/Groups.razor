@@ -2,37 +2,37 @@
 @inject ApiClient Api
 @inject NavigationManager Nav
 
-<PageTitle>Групи — QuizCards</PageTitle>
+<PageTitle>@L.T("Групи — QuizCards")</PageTitle>
 
-<h1>Групи</h1>
+<h1>@L.T("Групи")</h1>
 
 <div class="groups-tools">
     <form class="box groups-form" @onsubmit="SearchGroups">
-        <label for="group-query">Приєднатися до групи</label>
+        <label for="group-query">@L.T("Приєднатися до групи")</label>
         <div class="groups-row">
-            <input id="group-query" type="text" maxlength="60" placeholder="Код або назва групи"
+            <input id="group-query" type="text" maxlength="60" placeholder="@L.T("Код або назва групи")"
                    autocomplete="off" @bind="query" @bind:event="oninput" />
-            <button type="submit" class="btn" disabled="@busy">Знайти</button>
+            <button type="submit" class="btn" disabled="@busy">@L.T("Знайти")</button>
         </div>
         @if (searchError != null) { <span class="field-error">@searchError</span> }
     </form>
 
     <form class="box groups-form" @onsubmit="CreateGroup">
-        <label for="group-name">Нова група</label>
+        <label for="group-name">@L.T("Нова група")</label>
         <div class="groups-row">
-            <input id="group-name" type="text" maxlength="60" placeholder="Назва, наприклад 11-А фізика"
+            <input id="group-name" type="text" maxlength="60" placeholder="@L.T("Назва, наприклад 11-А фізика")"
                    autocomplete="off" @bind="newName" @bind:event="oninput" />
-            <button type="submit" class="btn primary" disabled="@busy">Створити групу</button>
+            <button type="submit" class="btn primary" disabled="@busy">@L.T("Створити групу")</button>
         </div>
         <label class="check groups-private">
             <input type="checkbox" @bind="isPrivate" />
-            Приватна група — вхід лише за паролем
+            @L.T("Приватна група — вхід лише за паролем")
         </label>
         @if (isPrivate)
         {
-            <input type="password" maxlength="60" placeholder="Пароль, щонайменше 4 символи"
-                   autocomplete="new-password" aria-label="Пароль групи" @bind="newPassword" @bind:event="oninput" />
-            <span class="muted groups-private-hint">Групу не буде видно в пошуку за назвою — лише за кодом.</span>
+            <input type="password" maxlength="60" placeholder="@L.T("Пароль, щонайменше 4 символи")"
+                   autocomplete="new-password" aria-label="@L.T("Пароль групи")" @bind="newPassword" @bind:event="oninput" />
+            <span class="muted groups-private-hint">@L.T("Групу не буде видно в пошуку за назвою — лише за кодом.")</span>
         }
         @if (createError != null) { <span class="field-error">@createError</span> }
     </form>
@@ -40,10 +40,10 @@
 
 @if (found != null)
 {
-    <h2>Результати пошуку</h2>
+    <h2>@L.T("Результати пошуку")</h2>
     @if (found.Count == 0)
     {
-        <p class="muted">Групу не знайдено.</p>
+        <p class="muted">@L.T("Групу не знайдено.")</p>
     }
     else
     {
@@ -55,20 +55,20 @@
                     <div class="item-card-foot">
                         @if (g.IsMember)
                         {
-                            <a class="btn full" href="/groups/@g.Id">Відкрити</a>
+                            <a class="btn full" href="/groups/@g.Id">@L.T("Відкрити")</a>
                         }
                         else if (g.IsPrivate && joinTarget == g.Id)
                         {
                             <form class="groups-join" @onsubmit="() => JoinGroup(g)">
-                                <input type="password" maxlength="60" placeholder="Пароль групи" autocomplete="off"
-                                       aria-label="Пароль групи" @bind="joinPassword" @bind:event="oninput" />
-                                <button type="submit" class="btn primary" disabled="@busy">Увійти</button>
+                                <input type="password" maxlength="60" placeholder="@L.T("Пароль групи")" autocomplete="off"
+                                       aria-label="@L.T("Пароль групи")" @bind="joinPassword" @bind:event="oninput" />
+                                <button type="submit" class="btn primary" disabled="@busy">@L.T("Увійти")</button>
                             </form>
                             @if (joinError != null) { <span class="field-error">@joinError</span> }
                         }
                         else
                         {
-                            <button type="button" class="btn primary full" disabled="@busy" @onclick="() => StartJoin(g)">Приєднатися</button>
+                            <button type="button" class="btn primary full" disabled="@busy" @onclick="() => StartJoin(g)">@L.T("Приєднатися")</button>
                         }
                     </div>
                 </div>
@@ -77,7 +77,7 @@
     }
 }
 
-<h2>Мої групи@(mine is null ? "" : $" ({mine.Count})")</h2>
+<h2>@L.T("Мої групи")@(mine is null ? "" : $" ({mine.Count})")</h2>
 <ErrorAlert Message="@error" />
 @if (mine is null)
 {
@@ -85,7 +85,7 @@
 }
 else if (mine.Count == 0)
 {
-    <p class="muted">Ви ще не берете участі в жодній групі. Знайдіть групу за кодом або створіть свою.</p>
+    <p class="muted">@L.T("Ви ще не берете участі в жодній групі. Знайдіть групу за кодом або створіть свою.")</p>
 }
 else
 {
@@ -111,20 +111,20 @@ else
     RenderFragment GroupBody(GroupDto g) =>@<text>
         <div class="item-card-top">
             <span class="group-card-tags">
-                <span class="badge">Група</span>
+                <span class="badge">@L.T("Група")</span>
                 @if (g.IsPrivate)
                 {
-                    <span class="group-tag warn" title="Вхід лише за паролем">
+                    <span class="group-tag warn" title="@L.T("Вхід лише за паролем")">
                         <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
-                        Приватна
+                        @L.T("Приватна")
                     </span>
                 }
             </span>
-            @if (g.IsOwner) { <span class="group-tag accent">Ви автор</span> }
+            @if (g.IsOwner) { <span class="group-tag accent">@L.T("Ви автор")</span> }
         </div>
         <h3>@g.Name</h3>
         <div class="group-card-meta">
-            <span title="Автор групи">
+            <span title="@L.T("Автор групи")">
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1" /></svg>
                 @g.OwnerName
             </span>
@@ -148,7 +148,7 @@ else
     async Task SearchGroups()
     {
         searchError = null;
-        if (string.IsNullOrWhiteSpace(query)) { searchError = "Введіть код або назву групи."; return; }
+        if (string.IsNullOrWhiteSpace(query)) { searchError = L.T("Введіть код або назву групи."); return; }
         busy = true;
         try { found = await Api.GetAsync<List<GroupDto>>("api/groups/search?q=" + Uri.EscapeDataString(query.Trim())); }
         catch (ApiException ex) { searchError = ex.Message; }
@@ -167,7 +167,7 @@ else
     {
         searchError = null;
         joinError = null;
-        if (g.IsPrivate && string.IsNullOrWhiteSpace(joinPassword)) { joinError = "Введіть пароль групи."; return; }
+        if (g.IsPrivate && string.IsNullOrWhiteSpace(joinPassword)) { joinError = L.T("Введіть пароль групи."); return; }
         busy = true;
         try
         {
@@ -184,9 +184,9 @@ else
     async Task CreateGroup()
     {
         createError = null;
-        if (string.IsNullOrWhiteSpace(newName)) { createError = "Введіть назву групи."; return; }
+        if (string.IsNullOrWhiteSpace(newName)) { createError = L.T("Введіть назву групи."); return; }
         var password = isPrivate ? (newPassword ?? "").Trim() : null;
-        if (isPrivate && password!.Length < 4) { createError = "Пароль має містити щонайменше 4 символи."; return; }
+        if (isPrivate && password!.Length < 4) { createError = L.T("Пароль має містити щонайменше 4 символи."); return; }
         busy = true;
         try
         {

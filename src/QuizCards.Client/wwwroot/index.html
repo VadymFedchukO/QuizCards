@@ -8,7 +8,7 @@
     <base href="/" />
     <link rel="preload" id="webassembly" />
     <link rel="icon" type="image/png" href="icon-192.png" />
-    <link rel="stylesheet" href="css/app.css?v=25" />
+    <link rel="stylesheet" href="css/app.css?v=26" />
     <script type="importmap"></script>
 </head>
 
@@ -21,6 +21,27 @@
         Сталася помилка. <a href="." class="reload">Оновити сторінку</a>
         <span class="dismiss">✕</span>
     </div>
+    <script>
+        // Мова інтерфейсу: «uk» (типово) або «en». Зберігається в localStorage, читається в Program.cs.
+        window.quizLang = {
+            get() {
+                let lang = null;
+                try { lang = localStorage.getItem('lang'); } catch { }
+                return lang === 'en' ? 'en' : 'uk';
+            },
+            set(lang) {
+                try { localStorage.setItem('lang', lang); } catch { }
+                document.documentElement.lang = lang;
+            }
+        };
+        // Ще до запуску Blazor: правильна мова в <html lang> і в тексті завантаження / помилки.
+        if (quizLang.get() === 'en') {
+            document.documentElement.lang = 'en';
+            document.querySelector('#app .boot').textContent = 'Loading…';
+            document.getElementById('blazor-error-ui').innerHTML =
+                'An error occurred. <a href="." class="reload">Reload the page</a> <span class="dismiss">✕</span>';
+        }
+    </script>
     <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
     <script>
         // Enter на сторінці проходження = «Далі», якщо фокус не в полі введення тексту.

@@ -1446,3 +1446,25 @@ textarea.test-hero-desc-input, textarea.desc-input { resize: vertical; max-heigh
 @media (max-width: 560px) {
     .profile-logout { margin-left: 0; width: 100%; }
 }
+
+/* ---------- Перемикач мови «УКР | ENG» ---------- */
+.lang-switch {
+    display: inline-flex; gap: 2px; padding: 3px; flex-shrink: 0;
+    background: var(--card); border: 1px solid var(--border); border-radius: 999px;
+}
+.lang-switch button {
+    border: 0; background: none; cursor: pointer;
+    padding: 5px 11px; border-radius: 999px;
+    font: inherit; font-size: 12px; font-weight: 600; letter-spacing: .04em; color: var(--muted);
+}
+.lang-switch button:hover { color: var(--text); }
+.lang-switch button.active { background: var(--primary); color: #fff; }
+.lang-switch button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.content-top { display: flex; justify-content: flex-end; margin: -14px 0 8px; }
+.topbar-lang { display: none; }
+@media (max-width: 760px) {
+    .content-top { display: none; }
+    .topbar-lang { display: inline-flex; margin-left: auto; }
+}
+.auth-wrap { width: 100%; max-width: 960px; }
+.auth-top { display: flex; justify-content: flex-end; margin-bottom: 10px; }

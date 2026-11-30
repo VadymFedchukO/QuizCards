@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using QuizCards.Client;
 using QuizCards.Client.Services;
+using Microsoft.JSInterop;
+using QuizCards.Shared;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
@@ -23,4 +25,10 @@ builder.Services.AddScoped<ApiClient>();
 // Вікна підтвердження в стилі сайту
 builder.Services.AddScoped<ConfirmService>();
 
-await builder.Build().RunAsync();
+var host = builder.Build();
+
+// Мова інтерфейсу (УКР / ENG), обрана перемикачем у шапці; без вибору — українська.
+var lang = await host.Services.GetRequiredService<IJSRuntime>().InvokeAsync<string>("quizLang.get");
+L.Lang = lang == L.English ? L.English : L.Ukrainian;
+
+await host.RunAsync();

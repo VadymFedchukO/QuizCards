@@ -59,10 +59,10 @@ public enum ReviewGrade
     Easy = 5   // «Легко»
 }
 
-/// <summary>Українські назви для інтерфейсу.</summary>
+/// <summary>Назви для інтерфейсу (українською або англійською — див. L).</summary>
 public static class Names
 {
-    public static string Of(QuestionType type) => type switch
+    public static string Of(QuestionType type) => L.T(type switch
     {
         QuestionType.Single => "Одна правильна відповідь",
         QuestionType.Multiple => "Кілька правильних відповідей",
@@ -72,23 +72,23 @@ public static class Names
         QuestionType.Ordering => "Встановлення послідовності",
         QuestionType.FillBlanks => "Заповнення пропусків",
         _ => type.ToString()
-    };
+    });
 
-    public static string Of(Visibility visibility) => visibility switch
+    public static string Of(Visibility visibility) => L.T(visibility switch
     {
         Visibility.Private => "Закритий",
         Visibility.Link => "За посиланням",
         Visibility.Public => "Публічний",
         Visibility.Password => "Приватний",
         _ => visibility.ToString()
-    };
+    });
 
-    public static string Of(ReviewGrade grade) => grade switch
+    public static string Of(ReviewGrade grade) => L.T(grade switch
     {
         ReviewGrade.Again => "Не пам'ятаю",
         ReviewGrade.Hard => "Важко",
         ReviewGrade.Good => "Добре",
         ReviewGrade.Easy => "Легко",
         _ => grade.ToString()
-    };
+    });
 }

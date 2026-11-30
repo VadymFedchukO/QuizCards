@@ -1,16 +1,16 @@
 @* Вибір теми зі списку; пункт «Інше…» відкриває поле для власної теми. *@
 
 <select id="@Id" value="@selected" @onchange="OnSelect">
-    <option value="">@EmptyLabel</option>
+    <option value="">@L.T(EmptyLabel)</option>
     @foreach (var t in Topics.All)
     {
-        <option value="@t">@t</option>
+        <option value="@t">@L.T(t)</option>
     }
-    <option value="@OtherKey">@Topics.Other…</option>
+    <option value="@OtherKey">@L.T(Topics.Other)…</option>
 </select>
 @if (selected == OtherKey)
 {
-    <input type="text" style="margin-top:8px" placeholder="Введіть свою тему" maxlength="100"
+    <input type="text" style="margin-top:8px" placeholder="@L.T("Введіть свою тему")" maxlength="100"
            value="@custom" @onchange="OnCustom" />
 }
 

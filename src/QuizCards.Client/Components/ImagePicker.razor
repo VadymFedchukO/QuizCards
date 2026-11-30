@@ -12,8 +12,8 @@
                 @ChildContent
             </div>
             <div class="row cover-picker-actions">
-                <label class="btn small">Змінити<InputFile class="visually-hidden" accept="image/png,image/jpeg,image/webp,image/gif" OnChange="Upload" disabled="@uploading" /></label>
-                <button type="button" class="btn small" @onclick="Remove">Прибрати</button>
+                <label class="btn small">@L.T("Змінити")<InputFile class="visually-hidden" accept="image/png,image/jpeg,image/webp,image/gif" OnChange="Upload" disabled="@uploading" /></label>
+                <button type="button" class="btn small" @onclick="Remove">@L.T("Прибрати")</button>
             </div>
         }
         else
@@ -22,7 +22,7 @@
                 <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21" />
                 </svg>
-                <span>@(uploading ? "Завантаження…" : EmptyText)</span>
+                <span>@(uploading ? L.T("Завантаження…") : L.T(EmptyText))</span>
                 <InputFile class="visually-hidden" accept="image/png,image/jpeg,image/webp,image/gif" OnChange="Upload" disabled="@uploading" />
             </label>
         }
@@ -35,13 +35,13 @@ else
     @if (!string.IsNullOrEmpty(Url))
     {
         <img class="thumb" src="@Url" alt="" />
-        <button type="button" class="btn small danger" @onclick="Remove">Прибрати зображення</button>
+        <button type="button" class="btn small danger" @onclick="Remove">@L.T("Прибрати зображення")</button>
     }
     else
     {
         <InputFile accept="image/png,image/jpeg,image/webp,image/gif" OnChange="Upload" disabled="@uploading" />
     }
-    @if (uploading) { <span class="muted">Завантаження…</span> }
+    @if (uploading) { <span class="muted">@L.T("Завантаження…")</span> }
     <ErrorAlert Message="@error" />
 </div>
 }

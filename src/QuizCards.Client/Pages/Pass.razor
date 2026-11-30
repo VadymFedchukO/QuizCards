@@ -6,17 +6,17 @@
 @inject ConfirmService Confirm
 @layout FocusLayout
 
-<PageTitle>@(attempt?.TestTitle ?? "Проходження") — QuizCards</PageTitle>
+<PageTitle>@(attempt?.TestTitle ?? L.T("Проходження")) — QuizCards</PageTitle>
 
 @* Заголовок: назва тесту, таймер і хрестик «вийти» праворуч угорі *@
 <div class="focus-head">
-    <h1>@(attempt?.TestTitle ?? "Проходження тесту")</h1>
+    <h1>@(attempt?.TestTitle ?? L.T("Проходження тесту"))</h1>
     <div class="focus-head-side">
         @if (attempt?.Deadline != null)
         {
             <span class="timer @(Remaining.TotalSeconds < 60 ? "low" : "")">⏱ @Remaining.ToString(@"mm\:ss")</span>
         }
-        <button type="button" class="close-btn" title="Вийти з тесту" aria-label="Вийти з тесту"
+        <button type="button" class="close-btn" title="@L.T("Вийти з тесту")" aria-label="@L.T("Вийти з тесту")"
                 disabled="@finishing" @onclick="AskExit">
             <Icon Name="close" />
         </button>
@@ -38,8 +38,8 @@ else
 
     <div class="box">
         <div class="row between muted" style="margin-bottom:8px">
-            <span>Запитання @(current + 1) з @attempt.Questions.Count · @Names.Of(q.Type)</span>
-            <span>@q.Points.ToString("0.##") б.</span>
+            <span>@L.F("Запитання {0} з {1}", current + 1, attempt.Questions.Count) · @Names.Of(q.Type)</span>
+            <span>@q.Points.ToString("0.##") @L.T("б.")</span>
         </div>
 
         @if (q.Type != QuestionType.FillBlanks)
@@ -65,7 +65,7 @@ else
                 break;
 
             case QuestionType.Multiple:
-                <p class="muted">Можна обрати кілька варіантів.</p>
+                <p class="muted">@L.T("Можна обрати кілька варіантів.")</p>
                 @foreach (var o in q.Options)
                 {
                     bool on = a.SelectedOptionIds.Contains(o.Id);
@@ -76,7 +76,7 @@ else
                 break;
 
             case QuestionType.ShortText:
-                <input type="text" placeholder="Ваша відповідь" value="@a.Text"
+                <input type="text" placeholder="@L.T("Ваша відповідь")" value="@a.Text"
                        @oninput="e => { a.Text = (string?)e.Value; Touch(); }" />
                 break;
 
@@ -88,7 +88,7 @@ else
                             <td style="width:45%">@o.Text</td>
                             <td>
                                 <select value="@(a.Matches.GetValueOrDefault(o.Id) ?? "")" @onchange="e => SetMatch(a, o.Id, (string?)e.Value)">
-                                    <option value="">— оберіть —</option>
+                                    <option value="">@L.T("— оберіть —")</option>
                                     @foreach (var choice in q.MatchChoices)
                                     {
                                         <option value="@choice">@choice</option>
@@ -101,7 +101,7 @@ else
                 break;
 
             case QuestionType.Ordering:
-                <p class="muted">Розташуйте елементи у правильному порядку кнопками ↑ ↓.</p>
+                <p class="muted">@L.T("Розташуйте елементи у правильному порядку кнопками ↑ ↓.")</p>
                 @for (int i = 0; i < a.Order.Count; i++)
                 {
                     int index = i;
@@ -134,14 +134,14 @@ else
     </div>
 
     <div class="row between pass-actions">
-        <button class="btn" disabled="@(current == 0 || busy)" @onclick="() => GoTo(current - 1)">← Назад</button>
+        <button class="btn" disabled="@(current == 0 || busy)" @onclick="() => GoTo(current - 1)">@L.T("← Назад")</button>
         @if (current < attempt.Questions.Count - 1)
         {
-            <button class="btn primary" disabled="@busy" @onclick="() => GoTo(current + 1)">Далі →</button>
+            <button class="btn primary" disabled="@busy" @onclick="() => GoTo(current + 1)">@L.T("Далі →")</button>
         }
         else
         {
-            <button class="btn primary" disabled="@busy" @onclick="AskFinish">Завершити тест</button>
+            <button class="btn primary" disabled="@busy" @onclick="AskFinish">@L.T("Завершити тест")</button>
         }
     </div>
 
@@ -163,11 +163,11 @@ else
         <div class="modal-backdrop" @onclick="CloseSummary">
             <div class="modal finish-modal" role="dialog" aria-modal="true" aria-labelledby="finish-title"
                  @onclick:stopPropagation @onkeydown="OnSummaryKey">
-                <h3 id="finish-title" class="modal-title">Завершити тест?</h3>
+                <h3 id="finish-title" class="modal-title">@L.T("Завершити тест?")</h3>
                 <p class="modal-text">
                     @(empty > 0
-                        ? $"Без відповіді залишилось запитань: {empty}. Натисніть на запитання, щоб повернутися до нього."
-                        : "Відповіді на всі запитання збережено.")
+                        ? L.F("Без відповіді залишилось запитань: {0}. Натисніть на запитання, щоб повернутися до нього.", empty)
+                        : L.T("Відповіді на всі запитання збережено."))
                 </p>
                 <ul class="finish-list">
                     @for (int i = 0; i < attempt.Questions.Count; i++)
@@ -176,17 +176,17 @@ else
                         bool saved = IsSaved(attempt.Questions[i]);
                         <li>
                             <button type="button" class="finish-row" @onclick="() => JumpFromSummary(index)">
-                                <span class="finish-num">Запитання @(index + 1)</span>
+                                <span class="finish-num">@L.F("Запитання {0}", index + 1)</span>
                                 <span class="finish-status @(saved ? "saved" : "empty")">
-                                    @(saved ? "✓ Відповідь збережено" : "✗ Немає відповіді")
+                                    @(saved ? L.T("✓ Відповідь збережено") : L.T("✗ Немає відповіді"))
                                 </span>
                             </button>
                         </li>
                     }
                 </ul>
                 <div class="modal-actions">
-                    <button type="button" class="btn" @onclick="CloseSummary">Повернутися</button>
-                    <button type="button" class="btn primary" @ref="finishButton" @onclick="ConfirmFinish">Завершити</button>
+                    <button type="button" class="btn" @onclick="CloseSummary">@L.T("Повернутися")</button>
+                    <button type="button" class="btn primary" @ref="finishButton" @onclick="ConfirmFinish">@L.T("Завершити")</button>
                 </div>
             </div>
         </div>
@@ -403,9 +403,9 @@ else
         }
 
         string text = attempt.Deadline != null
-            ? "Ви впевнені, що хочете вийти з тесту? Відповіді збережено, але час продовжить спливати."
-            : "Ви впевнені, що хочете вийти з тесту? Відповіді збережено — ви зможете продовжити пізніше.";
-        if (!await Confirm.ConfirmAsync(text, "Вийти з тесту", "Вийти")) return;
+            ? L.T("Ви впевнені, що хочете вийти з тесту? Відповіді збережено, але час продовжить спливати.")
+            : L.T("Ви впевнені, що хочете вийти з тесту? Відповіді збережено — ви зможете продовжити пізніше.");
+        if (!await Confirm.ConfirmAsync(text, L.T("Вийти з тесту"), L.T("Вийти"))) return;
 
         busy = true;
         timer?.Dispose();

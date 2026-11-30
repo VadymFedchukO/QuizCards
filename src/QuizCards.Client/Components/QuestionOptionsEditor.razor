@@ -4,23 +4,23 @@
 {
     case QuestionType.Single:
     case QuestionType.Multiple:
-        <label>Варіанти (позначте @(Question.Type == QuestionType.Single ? "правильний" : "усі правильні"))</label>
+        <label>@(Question.Type == QuestionType.Single ? L.T("Варіанти (позначте правильний)") : L.T("Варіанти (позначте усі правильні)"))</label>
         @foreach (var o in Question.Options)
         {
             <div class="option-row" @key="o">
                 @if (Question.Type == QuestionType.Single)
                 {
-                    <input type="radio" checked="@o.IsCorrect" @onchange="() => MarkOnly(o)" title="Правильна відповідь" />
+                    <input type="radio" checked="@o.IsCorrect" @onchange="() => MarkOnly(o)" title="@L.T("Правильна відповідь")" />
                 }
                 else
                 {
-                    <input type="checkbox" @bind="o.IsCorrect" title="Правильна відповідь" />
+                    <input type="checkbox" @bind="o.IsCorrect" title="@L.T("Правильна відповідь")" />
                 }
-                <input type="text" @bind="o.Text" placeholder="Варіант відповіді" />
+                <input type="text" @bind="o.Text" placeholder="@L.T("Варіант відповіді")" />
                 <button type="button" class="btn small danger" @onclick="() => Question.Options.Remove(o)">✕</button>
             </div>
         }
-        <button type="button" class="btn small" @onclick="() => Question.Options.Add(new OptionEditDto())">+ Варіант</button>
+        <button type="button" class="btn small" @onclick="() => Question.Options.Add(new OptionEditDto())">@L.T("+ Варіант")</button>
         @if (Question.Type == QuestionType.Multiple)
         {
             <PartialCreditCheckbox Question="Question" />
@@ -28,7 +28,7 @@
         break;
 
     case QuestionType.TrueFalse:
-        <label>Правильна відповідь</label>
+        <label>@L.T("Правильна відповідь")</label>
         <div class="row">
             @foreach (var o in Question.Options)
             {
@@ -38,66 +38,66 @@
         break;
 
     case QuestionType.ShortText:
-        <label>Правильні відповіді (кожна в окремому рядку)</label>
+        <label>@L.T("Правильні відповіді (кожна в окремому рядку)")</label>
         @foreach (var o in Question.Options)
         {
             <div class="option-row" @key="o">
-                <input type="text" @bind="o.Text" placeholder="Правильна відповідь" />
+                <input type="text" @bind="o.Text" placeholder="@L.T("Правильна відповідь")" />
                 <button type="button" class="btn small danger" @onclick="() => Question.Options.Remove(o)">✕</button>
             </div>
         }
-        <button type="button" class="btn small" @onclick="() => Question.Options.Add(new OptionEditDto { IsCorrect = true })">+ Ще варіант</button>
-        <label class="check" style="margin-top:10px"><input type="checkbox" @bind="Question.CaseSensitive" /> Враховувати великі й малі літери</label>
+        <button type="button" class="btn small" @onclick="() => Question.Options.Add(new OptionEditDto { IsCorrect = true })">@L.T("+ Ще варіант")</button>
+        <label class="check" style="margin-top:10px"><input type="checkbox" @bind="Question.CaseSensitive" /> @L.T("Враховувати великі й малі літери")</label>
         break;
 
     case QuestionType.Matching:
-        <label>Пари: ліва частина — права частина</label>
+        <label>@L.T("Пари: ліва частина — права частина")</label>
         @foreach (var o in Question.Options)
         {
             <div class="option-row" @key="o">
-                <input type="text" @bind="o.Text" placeholder="Наприклад, Київ" />
+                <input type="text" @bind="o.Text" placeholder="@L.T("Наприклад, Київ")" />
                 <span>—</span>
-                <input type="text" @bind="o.MatchText" placeholder="Наприклад, Україна" />
+                <input type="text" @bind="o.MatchText" placeholder="@L.T("Наприклад, Україна")" />
                 <button type="button" class="btn small danger" @onclick="() => Question.Options.Remove(o)">✕</button>
             </div>
         }
-        <button type="button" class="btn small" @onclick="() => Question.Options.Add(new OptionEditDto())">+ Пара</button>
+        <button type="button" class="btn small" @onclick="() => Question.Options.Add(new OptionEditDto())">@L.T("+ Пара")</button>
         break;
 
     case QuestionType.Ordering:
-        <label>Елементи у правильному порядку (учасник побачить їх перемішаними)</label>
+        <label>@L.T("Елементи у правильному порядку (учасник побачить їх перемішаними)")</label>
         @for (int i = 0; i < Question.Options.Count; i++)
         {
             var o = Question.Options[i];
             int index = i;
             <div class="option-row" @key="o">
                 <span class="muted" style="width:20px">@(index + 1).</span>
-                <input type="text" @bind="o.Text" placeholder="Елемент" />
+                <input type="text" @bind="o.Text" placeholder="@L.T("Елемент")" />
                 <button type="button" class="btn small" disabled="@(index == 0)" @onclick="() => Swap(index, index - 1)">↑</button>
                 <button type="button" class="btn small" disabled="@(index == Question.Options.Count - 1)" @onclick="() => Swap(index, index + 1)">↓</button>
                 <button type="button" class="btn small danger" @onclick="() => Question.Options.Remove(o)">✕</button>
             </div>
         }
-        <button type="button" class="btn small" @onclick="() => Question.Options.Add(new OptionEditDto())">+ Елемент</button>
+        <button type="button" class="btn small" @onclick="() => Question.Options.Add(new OptionEditDto())">@L.T("+ Елемент")</button>
         <PartialCreditCheckbox Question="Question" />
         break;
 
     case QuestionType.FillBlanks:
-        <label>Відповіді для пропусків (кілька варіантів розділяйте «;»)</label>
+        <label>@L.T("Відповіді для пропусків (кілька варіантів розділяйте «;»)")</label>
         @if (Question.Options.Count == 0)
         {
-            <p class="muted">Додайте в текст запитання хоча б один пропуск @QuestionRules.Blank</p>
+            <p class="muted">@L.T("Додайте в текст запитання хоча б один пропуск") @QuestionRules.Blank</p>
         }
         @for (int i = 0; i < Question.Options.Count; i++)
         {
             var o = Question.Options[i];
             int number = i + 1;
             <div class="option-row" @key="o">
-                <span class="muted" style="width:90px">Пропуск @number</span>
-                <input type="text" @bind="o.Text" placeholder="Правильна відповідь" />
+                <span class="muted" style="width:90px">@L.T("Пропуск") @number</span>
+                <input type="text" @bind="o.Text" placeholder="@L.T("Правильна відповідь")" />
             </div>
         }
-        <label class="check" style="margin-top:10px"><input type="checkbox" @bind="Question.CaseSensitive" /> Враховувати великі й малі літери</label>
+        <label class="check" style="margin-top:10px"><input type="checkbox" @bind="Question.CaseSensitive" /> @L.T("Враховувати великі й малі літери")</label>
         break;
 }
 

@@ -1,0 +1,32 @@
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+
+@* Перемикач мови «УКР | ENG». Вибір зберігається в localStorage,
+   після нього сторінка перезавантажується, щоб увесь інтерфейс перемалювався новою мовою. *@
+<div class="lang-switch @Class" role="group" aria-label="Мова / Language">
+    @foreach (var (lng, label, title) in Languages)
+    {
+        <button type="button" class="@(L.Lang == lng ? "active" : null)" title="@title" lang="@lng"
+                aria-pressed="@(L.Lang == lng ? "true" : "false")" @onclick="() => Switch(lng)">
+            @label
+        </button>
+    }
+</div>
+
+@code {
+    [Parameter] public string? Class { get; set; }
+
+    // Назви мов завжди пишемо їхньою ж мовою — так їх легко знайти, яка б мова не була обрана.
+    static readonly (string Code, string Label, string Title)[] Languages =
+    [
+        (L.Ukrainian, "УКР", "Українська"),
+        (L.English, "ENG", "English")
+    ];
+
+    async Task Switch(string code)
+    {
+        if (code == L.Lang) return;
+        await JS.InvokeVoidAsync("quizLang.set", code);
+        Nav.NavigateTo(Nav.Uri, forceLoad: true);
+    }
+}

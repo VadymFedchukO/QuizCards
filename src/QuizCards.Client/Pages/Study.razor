@@ -4,14 +4,14 @@
 @inject ConfirmService Confirm
 @layout FocusLayout
 
-<PageTitle>Вивчення — QuizCards</PageTitle>
+<PageTitle>@L.T("Вивчення — QuizCards")</PageTitle>
 
 @* Широкий екран: заголовок ліворуч, картка по центру, хрестик праворуч.
    Вузький: заголовок і хрестик зверху, картка під ними. *@
 <div class="study">
-    <h1 class="study-title">Вивчення карток</h1>
+    <h1 class="study-title">@L.T("Вивчення карток")</h1>
     <div class="study-close">
-        <button type="button" class="close-btn" title="Вийти з вивчення" aria-label="Вийти з вивчення" @onclick="AskExit">
+        <button type="button" class="close-btn" title="@L.T("Вийти з вивчення")" aria-label="@L.T("Вийти з вивчення")" @onclick="AskExit">
             <Icon Name="close" />
         </button>
     </div>
@@ -28,15 +28,15 @@
             <div class="box" style="text-align:center">
                 @if (reviewed.Count > 0)
                 {
-                    <h1>Сеанс завершено!</h1>
-                    <p>Повторено карток: <b>@reviewed.Count</b>. Наступні повторення система запланує сама.</p>
+                    <h1>@L.T("Сеанс завершено!")</h1>
+                    <p>@L.T("Повторено карток:") <b>@reviewed.Count</b>@L.T(". Наступні повторення система запланує сама.")</p>
                 }
                 else
                 {
-                    <h1>Немає карток для повторення</h1>
-                    <p class="muted">Усі картки вже повторено. Поверніться пізніше — картки з'являться, коли настане час їх повторити.</p>
+                    <h1>@L.T("Немає карток для повторення")</h1>
+                    <p class="muted">@L.T("Усі картки вже повторено. Поверніться пізніше — картки з'являться, коли настане час їх повторити.")</p>
                 }
-                <a class="btn primary" href="/decks/@Id">До набору</a>
+                <a class="btn primary" href="/decks/@Id">@L.T("До набору")</a>
             </div>
         }
         else
@@ -46,12 +46,12 @@
             var hasImage = !string.IsNullOrEmpty(card.ImageUrl);
 
             <div class="study-meta muted">
-                <span>Залишилось: @queue.Count</span>
-                <span>@(card.IsNew ? "Нова картка" : "Повторення")</span>
+                <span>@L.T("Залишилось:") @queue.Count</span>
+                <span>@(card.IsNew ? L.T("Нова картка") : L.T("Повторення"))</span>
             </div>
 
             <div class="study-nav">
-                <button type="button" class="nav-arrow prev" title="Попередня картка (←)" aria-label="Попередня картка"
+                <button type="button" class="nav-arrow prev" title="@L.T("Попередня картка (←)")" aria-label="@L.T("Попередня картка")"
                         disabled="@(index == 0)" @onclick="Prev">
                     <Icon Name="chevron-left" />
                 </button>
@@ -68,12 +68,12 @@
                         }
                     </div>
                     <p class="flashcard-hint muted">
-                        @(flipped ? "Запам'ятали відповідь? Оберіть кнопку нижче (клавіші 1 і 2)"
-                                  : "Натисніть на картку або пробіл, щоб побачити відповідь")
+                        @(flipped ? L.T("Запам'ятали відповідь? Оберіть кнопку нижче (клавіші 1 і 2)")
+                                  : L.T("Натисніть на картку або пробіл, щоб побачити відповідь"))
                     </p>
                 </div>
 
-                <button type="button" class="nav-arrow next" title="Наступна картка (→)" aria-label="Наступна картка"
+                <button type="button" class="nav-arrow next" title="@L.T("Наступна картка (→)")" aria-label="@L.T("Наступна картка")"
                         disabled="@(index == queue.Count - 1)" @onclick="Next">
                     <Icon Name="chevron-right" />
                 </button>
@@ -86,7 +86,7 @@
                     @foreach (var (grade, key, label) in Grades)
                     {
                         <button type="button" class="btn" disabled="@busy" @onclick="() => Grade(grade)">
-                            @label <small>через @Days(Sm2.PreviewDays(state, grade)) · @key</small>
+                            @L.T(label) <small>@L.T("через") @Days(Sm2.PreviewDays(state, grade)) · @key</small>
                         </button>
                     }
                 </div>
@@ -138,8 +138,8 @@
     {
         if (queue is { Count: > 0 })
         {
-            const string text = "Ви впевнені, що хочете вийти? Оцінки вже повторених карток збережено.";
-            if (!await Confirm.ConfirmAsync(text, "Вийти з вивчення", "Вийти")) return;
+            var text = L.T("Ви впевнені, що хочете вийти? Оцінки вже повторених карток збережено.");
+            if (!await Confirm.ConfirmAsync(text, L.T("Вийти з вивчення"), L.T("Вийти"))) return;
         }
         Nav.NavigateTo($"/decks/{Id}");
     }
@@ -206,10 +206,5 @@
     }
 
     /// <summary>«1 день», «3 дні», «15 днів», «21 день».</summary>
-    static string Days(int days) => (days % 10, days % 100) switch
-    {
-        (1, not 11) => $"{days} день",
-        (>= 2 and <= 4, < 12 or > 14) => $"{days} дні",
-        _ => $"{days} днів"
-    };
+    static string Days(int days) => L.P(days, "день", "дні", "днів");
 }

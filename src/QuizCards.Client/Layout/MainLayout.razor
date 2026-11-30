@@ -3,14 +3,15 @@
 @inject AuthService Auth
 @inject NavigationManager Nav
 
-@* Основний каркас: меню ліворуч, сторінка праворуч.
+@* Основний каркас: меню ліворуч, сторінка праворуч, перемикач мови — праворуч угорі.
    На телефоні меню ховається, а зверху з'являється шапка з кнопкою «☰» ліворуч. *@
 <div class="layout @(menuOpen ? "menu-open" : null)">
     <header class="topbar">
-        <button type="button" class="menu-btn" aria-label="Відкрити меню" aria-expanded="@(menuOpen ? "true" : "false")" @onclick="ToggleMenu">
+        <button type="button" class="menu-btn" aria-label="@L.T("Відкрити меню")" aria-expanded="@(menuOpen ? "true" : "false")" @onclick="ToggleMenu">
             <Icon Name="menu" />
         </button>
         <a class="logo" href="/">Quiz<span>Cards</span></a>
+        <LangSwitch Class="topbar-lang" />
     </header>
 
     @if (menuOpen)
@@ -21,30 +22,30 @@
     <nav class="sidebar">
         <div class="sidebar-head">
             <a class="logo" href="/">Quiz<span>Cards</span></a>
-            <button type="button" class="menu-close" aria-label="Закрити меню" @onclick="CloseMenu">
+            <button type="button" class="menu-close" aria-label="@L.T("Закрити меню")" @onclick="CloseMenu">
                 <Icon Name="close" />
             </button>
         </div>
 
         <div class="create create-pair">
             <a class="btn primary full create-btn" href="/tests/new">
-                <span class="create-plus" aria-hidden="true">+</span> Тест
+                <span class="create-plus" aria-hidden="true">+</span> @L.T("Тест")
             </a>
             <a class="btn primary full create-btn" href="/decks/new">
-                <span class="create-plus" aria-hidden="true">+</span> Флешкартки
+                <span class="create-plus" aria-hidden="true">+</span> @L.T("Флешкартки")
             </a>
         </div>
 
         @* Кнопка «Групи»: сторінка з моїми групами, пошуком і створенням групи *@
         <div class="create join">
             <NavLink class="btn full create-btn join-btn" href="/groups">
-                <Icon Name="users" /> Групи
+                <Icon Name="users" /> @L.T("Групи")
             </NavLink>
         </div>
 
-        <NavLink class="nav" href="/" Match="NavLinkMatch.All">Головна</NavLink>
-        <NavLink class="nav" href="/library">Бібліотека</NavLink>
-        <NavLink class="nav" href="/profile">Профіль</NavLink>
+        <NavLink class="nav" href="/" Match="NavLinkMatch.All">@L.T("Головна")</NavLink>
+        <NavLink class="nav" href="/library">@L.T("Бібліотека")</NavLink>
+        <NavLink class="nav" href="/profile">@L.T("Профіль")</NavLink>
 
         <div class="spacer"></div>
         <AuthorizeView>
@@ -66,10 +67,12 @@
                 </span>
             </a>
         </AuthorizeView>
-        <a class="nav logout" href="" @onclick="Logout" @onclick:preventDefault>Вийти</a>
+        <a class="nav logout" href="" @onclick="Logout" @onclick:preventDefault>@L.T("Вийти")</a>
     </nav>
 
     <main class="content">
+        @* Перемикач мови праворуч угорі; на телефоні він у шапці *@
+        <div class="content-top"><LangSwitch /></div>
         @Body
     </main>
 </div>

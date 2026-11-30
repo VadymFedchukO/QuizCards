@@ -3,10 +3,10 @@
 @inject ApiClient Api
 @inject NavigationManager Nav
 
-<PageTitle>@(Id is null ? "Новий тест" : "Редагування тесту") — QuizCards</PageTitle>
+<PageTitle>@(Id is null ? L.T("Новий тест") : L.T("Редагування тесту")) — QuizCards</PageTitle>
 
 <div class="editor-page">
-<h1>@(Id is null ? "Новий тест" : "Редагування тесту")</h1>
+<h1>@(Id is null ? L.T("Новий тест") : L.T("Редагування тесту"))</h1>
 
 @if (test is null)
 {
@@ -21,35 +21,35 @@ else
             <div class="test-hero-side">
                 <ImagePicker @bind-Url="test.CoverUrl" Cover="true" />
                 <div class="stack test-hero-checks">
-                    <label class="check"><input type="checkbox" @bind="test.ShuffleQuestions" /> Перемішувати запитання</label>
-                    <label class="check"><input type="checkbox" @bind="test.ShuffleOptions" /> Перемішувати варіанти відповідей</label>
-                    <label class="check"><input type="checkbox" @bind="test.ShowAnswers" /> Показувати правильні відповіді після проходження</label>
+                    <label class="check"><input type="checkbox" @bind="test.ShuffleQuestions" /> @L.T("Перемішувати запитання")</label>
+                    <label class="check"><input type="checkbox" @bind="test.ShuffleOptions" /> @L.T("Перемішувати варіанти відповідей")</label>
+                    <label class="check"><input type="checkbox" @bind="test.ShowAnswers" /> @L.T("Показувати правильні відповіді після проходження")</label>
                 </div>
             </div>
 
             <div class="test-hero-info">
-                <input type="text" class="test-hero-title-input" placeholder="Назва тесту *" aria-label="Назва тесту" required @bind="test.Title" />
+                <input type="text" class="test-hero-title-input" placeholder="@L.T("Назва тесту *")" aria-label="@L.T("Назва тесту")" required @bind="test.Title" />
                 <div class="desc-field">
-                    <textarea class="test-hero-desc-input" placeholder="Опис *" aria-label="Опис" required
+                    <textarea class="test-hero-desc-input" placeholder="@L.T("Опис *")" aria-label="@L.T("Опис")" required
                               maxlength="@Limits.Description" @bind="test.Description" @bind:event="oninput"></textarea>
                     <span class="desc-counter muted">@(test.Description?.Length ?? 0) / @Limits.Description</span>
                 </div>
 
                 <div class="test-hero-form-rows">
-                    <label for="tf-topic">Тема: *</label>
+                    <label for="tf-topic">@L.T("Тема: *")</label>
                     <div id="tf-topic"><TopicPicker @bind-Value="test.Topic" /></div>
 
-                    <label>Тривалість:</label>
+                    <label>@L.T("Тривалість:")</label>
                     <div>
                         <DurationPicker @bind-Value="test.TimeLimitSeconds" />
                     </div>
 
-                    <label for="tf-attempts">Кіл. спроб:</label>
+                    <label for="tf-attempts">@L.T("Кіл. спроб:")</label>
                     <div>
-                        <input id="tf-attempts" type="number" min="1" placeholder="без обмеження" class="tf-attempts" @bind="test.MaxAttempts" />
+                        <input id="tf-attempts" type="number" min="1" placeholder="@L.T("без обмеження")" class="tf-attempts" @bind="test.MaxAttempts" />
                     </div>
 
-                    <label for="tf-visibility">Статус:</label>
+                    <label for="tf-visibility">@L.T("Статус:")</label>
                     <div>
                         <select id="tf-visibility" @bind="test.Visibility">
                             @foreach (var v in VisibilityOptions.ForTests)
@@ -61,10 +61,10 @@ else
 
                     @if (test.Visibility == Visibility.Password)
                     {
-                        <label for="tf-password">Пароль:@(test.HasPassword ? "" : " *")</label>
+                        <label for="tf-password">@L.T("Пароль:")@(test.HasPassword ? "" : " *")</label>
                         <div>
                             <PasswordInput Id="tf-password" Autocomplete="new-password" ShowLock="false" @bind-Value="password"
-                                           Placeholder="@(test.HasPassword ? "" : "Щонайменше 4 символи")" />
+                                           Placeholder="@(test.HasPassword ? "" : L.T("Щонайменше 4 символи"))" />
                         </div>
                     }
                 </div>
@@ -79,17 +79,17 @@ else
         int index = i;
         <div class="box question-box" @key="q">
             <div class="row between" style="margin-bottom:10px">
-                <h3>Запитання @(index + 1)</h3>
+                <h3>@L.F("Запитання {0}", index + 1)</h3>
                 <div class="row">
                     <button type="button" class="btn small" disabled="@(index == 0)" @onclick="() => Move(index, -1)">↑</button>
                     <button type="button" class="btn small" disabled="@(index == test.Questions.Count - 1)" @onclick="() => Move(index, 1)">↓</button>
-                    <button type="button" class="btn small danger" @onclick="() => test.Questions.RemoveAt(index)">Видалити</button>
+                    <button type="button" class="btn small danger" @onclick="() => test.Questions.RemoveAt(index)">@L.T("Видалити")</button>
                 </div>
             </div>
 
             <div class="fields-2">
                 <div class="field">
-                    <label>Тип</label>
+                    <label>@L.T("Тип")</label>
                     <select value="@q.Type" @onchange="e => ChangeType(q, Enum.Parse<QuestionType>((string)e.Value!))">
                         @foreach (var t in Enum.GetValues<QuestionType>())
                         {
@@ -98,17 +98,17 @@ else
                     </select>
                 </div>
                 <div class="field">
-                    <label>Бали</label>
+                    <label>@L.T("Бали")</label>
                     <input type="number" min="0.5" step="0.5" @bind="q.Points" />
                 </div>
             </div>
 
             <div class="field">
-                <label>Текст запитання *</label>
+                <label>@L.T("Текст запитання *")</label>
                 @if (q.Type == QuestionType.FillBlanks)
                 {
                     <textarea value="@q.Text" @oninput="e => SetBlankText(q, (string?)e.Value)"></textarea>
-                    <span class="muted">Позначте кожен пропуск трьома підкресленнями: @QuestionRules.Blank</span>
+                    <span class="muted">@L.T("Позначте кожен пропуск трьома підкресленнями:") @QuestionRules.Blank</span>
                 }
                 else
                 {
@@ -117,7 +117,7 @@ else
             </div>
 
             <div class="field">
-                <label>Зображення до запитання</label>
+                <label>@L.T("Зображення до запитання")</label>
                 <ImagePicker @bind-Url="q.ImageUrl" />
             </div>
 
@@ -125,11 +125,11 @@ else
         </div>
     }
 
-    <button type="button" class="btn" @onclick="AddQuestion">+ Додати запитання</button>
+    <button type="button" class="btn" @onclick="AddQuestion">@L.T("+ Додати запитання")</button>
 
     <div class="box row" style="margin-top:16px; position:sticky; bottom:0">
-        <button class="btn primary" @onclick="Save" disabled="@busy">Зберегти тест</button>
-        <a class="btn" href="@(Id is null ? "/library" : $"/tests/{Id}")">Скасувати</a>
+        <button class="btn primary" @onclick="Save" disabled="@busy">@L.T("Зберегти тест")</button>
+        <a class="btn" href="@(Id is null ? "/library" : $"/tests/{Id}")">@L.T("Скасувати")</a>
         <ErrorAlert @bind-Message="error" />
     </div>
 }
@@ -178,8 +178,8 @@ else
         {
             QuestionType.TrueFalse =>
             [
-                new OptionEditDto { Text = "Так", IsCorrect = true },
-                new OptionEditDto { Text = "Ні" }
+                new OptionEditDto { Text = L.T("Так"), IsCorrect = true },
+                new OptionEditDto { Text = L.T("Ні") }
             ],
             QuestionType.ShortText => [new OptionEditDto { IsCorrect = true }],
             QuestionType.FillBlanks => Enumerable.Range(0, QuestionRules.CountBlanks(q.Text))

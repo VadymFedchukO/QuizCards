@@ -4,19 +4,19 @@
 @inject IJSRuntime JS
 @implements IDisposable
 
-<PageTitle>Головна — QuizCards</PageTitle>
+<PageTitle>@L.T("Головна — QuizCards")</PageTitle>
 
 @* Верхній рядок: привітання та вхід у тест за кодом *@
 <div class="home-toolbar">
     @if (home is not null)
     {
-        <h1>@(string.IsNullOrWhiteSpace(home.DisplayName) ? "Раді вас бачити!" : $"Раді вас бачити, {home.DisplayName.Trim()}!")</h1>
+        <h1>@(string.IsNullOrWhiteSpace(home.DisplayName) ? L.T("Раді вас бачити!") : L.F("Раді вас бачити, {0}!", home.DisplayName.Trim()))</h1>
     }
     else { <span></span> }
 
     <form class="code-join" @onsubmit="JoinByCode">
-        <input type="text" placeholder="Код тесту" maxlength="6" aria-label="Код тесту" @bind="code" />
-        <button class="btn primary" type="submit">Приєднатися</button>
+        <input type="text" placeholder="@L.T("Код тесту")" maxlength="6" aria-label="@L.T("Код тесту")" @bind="code" />
+        <button class="btn primary" type="submit">@L.T("Приєднатися")</button>
     </form>
 </div>
 
@@ -31,36 +31,36 @@
 else
 {
         @* Загальна статистика платформи (особиста буде в профілі) *@
-        <p class="stats-caption muted">Зараз на платформі</p>
+        <p class="stats-caption muted">@L.T("Зараз на платформі")</p>
         <div class="stats stats-center">
             <div class="stat">
                 <span class="stat-bg bg-cards"><span class="i1"><Icon Name="cards" /></span></span>
                 <b>@home.PublicCards</b>
-                <span class="muted">@Plural(home.PublicCards, "публічна флешкартка", "публічні флешкартки", "публічних флешкарток")</span>
+                <span class="muted">@Plural(home.PublicCards, L.T("публічна флешкартка"), L.T("публічні флешкартки"), L.T("публічних флешкарток"))</span>
             </div>
             <div class="stat">
                 <span class="stat-bg bg-tests"><span class="i1"><Icon Name="notepad" /></span><span class="i2"><Icon Name="notepad" /></span></span>
                 <b>@home.PublicTests</b>
-                <span class="muted">@Plural(home.PublicTests, "публічний тест", "публічні тести", "публічних тестів")</span>
+                <span class="muted">@Plural(home.PublicTests, L.T("публічний тест"), L.T("публічні тести"), L.T("публічних тестів"))</span>
             </div>
             <div class="stat">
                 <span class="stat-bg bg-users"><span class="i1"><Icon Name="users" /></span></span>
                 <b>@home.UsersToday</b>
-                <span class="muted">@Plural(home.UsersToday, "користувач", "користувачі", "користувачів") за сьогодні</span>
+                <span class="muted">@Plural(home.UsersToday, L.T("користувач"), L.T("користувачі"), L.T("користувачів")) @L.T("за сьогодні")</span>
             </div>
         </div>
 
         @* Історія: пройдені тести й вивчені набори карток. Праворуч від заголовка — пошук і фільтри *@
         <section class="box history-panel">
         <div class="history-head">
-            <h2>Історія</h2>
+            <h2>@L.T("Історія")</h2>
             <form class="history-code" @onsubmit="LoadHistory">
-                <input type="text" placeholder="Назва, тема, дата" aria-label="Пошук в історії: назва, тема або дата"
+                <input type="text" placeholder="@L.T("Назва, тема, дата")" aria-label="@L.T("Пошук в історії: назва, тема або дата")"
                        @bind="hQuery" @bind:event="oninput" @bind:after="HistoryQueryTyped" />
             </form>
             <div class="filter-wrap">
                 <button type="button" class="btn icon-btn @(HistoryFilterCount > 0 ? "on" : "")" @onclick="() => hFiltersOpen = !hFiltersOpen"
-                        title="Сортування" aria-label="Сортування історії" aria-haspopup="dialog" aria-expanded="@(hFiltersOpen ? "true" : "false")">
+                        title="@L.T("Сортування")" aria-label="@L.T("Сортування історії")" aria-haspopup="dialog" aria-expanded="@(hFiltersOpen ? "true" : "false")">
                     <Icon Name="sort" />
                     @if (HistoryFilterCount > 0) { <span class="filter-count">@HistoryFilterCount</span> }
                 </button>
@@ -68,40 +68,40 @@ else
                 @if (hFiltersOpen)
                 {
                     <div class="popover-backdrop" @onclick="() => hFiltersOpen = false"></div>
-                    <div class="filter-panel align-left" role="dialog" aria-label="Сортування історії">
+                    <div class="filter-panel align-left" role="dialog" aria-label="@L.T("Сортування історії")">
                         <div class="field">
-                            <label for="h-sort">Порядок</label>
+                            <label for="h-sort">@L.T("Порядок")</label>
                             <select id="h-sort" value="@hSort" @onchange="SetSort">
-                                <option value="new">Спершу нові</option>
-                                <option value="old">Спершу старі</option>
+                                <option value="new">@L.T("Спершу нові")</option>
+                                <option value="old">@L.T("Спершу старі")</option>
                             </select>
                         </div>
 
-                        <label>Тип</label>
+                        <label>@L.T("Тип")</label>
                         <div class="segmented">
-                            <button type="button" class="@(hKind == "all" ? "on" : "")" @onclick='() => SetKind("all")'>Усе</button>
-                            <button type="button" class="@(hKind == "tests" ? "on" : "")" @onclick='() => SetKind("tests")'>Тести</button>
-                            <button type="button" class="@(hKind == "decks" ? "on" : "")" @onclick='() => SetKind("decks")'>Флеш</button>
+                            <button type="button" class="@(hKind == "all" ? "on" : "")" @onclick='() => SetKind("all")'>@L.T("Усе")</button>
+                            <button type="button" class="@(hKind == "tests" ? "on" : "")" @onclick='() => SetKind("tests")'>@L.T("Тести")</button>
+                            <button type="button" class="@(hKind == "decks" ? "on" : "")" @onclick='() => SetKind("decks")'>@L.T("Флеш")</button>
                         </div>
 
-                        <label>Статус</label>
+                        <label>@L.T("Статус")</label>
                         <div class="segmented">
-                            <button type="button" class="@(hStatus == "all" ? "on" : "")" @onclick='() => SetStatus("all")'>Усі</button>
-                            <button type="button" class="@(hStatus == "done" ? "on" : "")" @onclick='() => SetStatus("done")'>Завершені</button>
-                            <button type="button" class="@(hStatus == "unfinished" ? "on" : "")" @onclick='() => SetStatus("unfinished")'>Незавершені</button>
+                            <button type="button" class="@(hStatus == "all" ? "on" : "")" @onclick='() => SetStatus("all")'>@L.T("Усі")</button>
+                            <button type="button" class="@(hStatus == "done" ? "on" : "")" @onclick='() => SetStatus("done")'>@L.T("Завершені")</button>
+                            <button type="button" class="@(hStatus == "unfinished" ? "on" : "")" @onclick='() => SetStatus("unfinished")'>@L.T("Незавершені")</button>
                         </div>
 
                         <div class="field">
-                            <label for="h-days">Період</label>
+                            <label for="h-days">@L.T("Період")</label>
                             <select id="h-days" value="@hDays" @onchange="SetDays">
-                                <option value="0">За весь час</option>
-                                <option value="1">Сьогодні</option>
-                                <option value="7">Останні 7 днів</option>
-                                <option value="30">Останні 30 днів</option>
+                                <option value="0">@L.T("За весь час")</option>
+                                <option value="1">@L.T("Сьогодні")</option>
+                                <option value="7">@L.T("Останні 7 днів")</option>
+                                <option value="30">@L.T("Останні 30 днів")</option>
                             </select>
                         </div>
 
-                        <button type="button" class="btn full" @onclick="ResetHistoryFilters">Скинути</button>
+                        <button type="button" class="btn full" @onclick="ResetHistoryFilters">@L.T("Скинути")</button>
                     </div>
                 }
             </div>
@@ -118,13 +118,13 @@ else
             <div class="history-empty">
                 @if (IsHistoryFiltered)
                 {
-                    <p class="muted">За цими фільтрами нічого немає.</p>
+                    <p class="muted">@L.T("За цими фільтрами нічого немає.")</p>
                 }
                 else
                 {
-                    <p class="muted">Поки що порожньо. Пройдіть тест або вивчіть набір карток, і вони з'являться тут.</p>
+                    <p class="muted">@L.T("Поки що порожньо. Пройдіть тест або вивчіть набір карток, і вони з'являться тут.")</p>
                     <div class="history-empty-actions">
-                        <button type="button" class="btn" @onclick="FocusSearch"><Icon Name="search" /> Знайти тест</button>
+                        <button type="button" class="btn" @onclick="FocusSearch"><Icon Name="search" /> @L.T("Знайти тест")</button>
                     </div>
                 }
             </div>
@@ -135,49 +135,49 @@ else
             <div class="history-list @(hExpanded ? "expanded" : "")">
                 @* Рядок заголовків: підписує, які дані в кожній колонці *@
                 <div class="history-row history-header" aria-hidden="true">
-                    <span class="hh-center">Тип</span>
-                    <span>Назва</span>
-                    <span>Тема</span>
-                    <span class="hh-right">Результат</span>
+                    <span class="hh-center">@L.T("Тип")</span>
+                    <span>@L.T("Назва")</span>
+                    <span>@L.T("Тема")</span>
+                    <span class="hh-right">@L.T("Результат")</span>
                     <span class="hh-right">%</span>
-                    <span class="hh-time">Час</span>
-                    <span class="hh-right">Дата</span>
+                    <span class="hh-time">@L.T("Час")</span>
+                    <span class="hh-right">@L.T("Дата")</span>
                 </div>
                 @foreach (var h in history)
                 {
                     <a class="history-row @(h.Unfinished ? "unfinished" : "")" href="@HistoryLink(h)">
-                        <span class="badge">@(h.Kind == "test" ? "Тест" : "Флеш")</span>
+                        <span class="badge">@(h.Kind == "test" ? L.T("Тест") : L.T("Флеш"))</span>
                         <span class="history-title">
                             <span class="history-name" title="@h.Title">@h.Title</span>
-                            @if (h.Unfinished) { <span class="badge warn">Не завершено</span> }
+                            @if (h.Unfinished) { <span class="badge warn">@L.T("Не завершено")</span> }
                         </span>
                         <span class="history-topic">
-                            <span class="discover-cat" style="--cat: @HistoryTopicColor(h.Topic)" title="@h.Topic">@(string.IsNullOrWhiteSpace(h.Topic) ? "Без теми" : h.Topic)</span>
+                            <span class="discover-cat" style="--cat: @HistoryTopicColor(h.Topic)" title="@h.Topic">@(string.IsNullOrWhiteSpace(h.Topic) ? L.T("Без теми") : L.T(h.Topic))</span>
                         </span>
                         @* Окремі комірки: правильні відповіді, відсоток, час проходження, дата — кожна у своїй колонці *@
                         <span class="history-detail">
                             @if (h.Unfinished)
                             {
-                                <text>@h.AnsweredCount з @h.QuestionCount</text>
+                                <text>@L.F("{0} з {1}", h.AnsweredCount, h.QuestionCount)</text>
                             }
                             else if (h.Kind == "test")
                             {
-                                <span title="Правильні відповіді">@h.CorrectCount / @h.QuestionCount</span>
+                                <span title="@L.T("Правильні відповіді")">@h.CorrectCount / @h.QuestionCount</span>
                             }
                             else
                             {
-                                <text>@h.CardsReviewed @Plural(h.CardsReviewed, "картка", "картки", "карток")</text>
+                                <text>@h.CardsReviewed @Plural(h.CardsReviewed, L.T("картка"), L.T("картки"), L.T("карток"))</text>
                             }
                         </span>
                         <span class="history-percent">
                             @if (h.Kind == "test" && !h.Unfinished) { <b>@CorrectPercent(h) %</b> }
                         </span>
                         <span class="history-time">
-                            @if (h.Unfinished) { <b class="continue">Продовжити →</b> }
+                            @if (h.Unfinished) { <b class="continue">@L.T("Продовжити →")</b> }
                             else if (h.Kind == "test" && h.StartedAt is { } started)
                             {
                                 <span class="history-clock"><Icon Name="clock" /></span>
-                                <span title="Час проходження">@FormatDuration(h.Date - started)</span>
+                                <span title="@L.T("Час проходження")">@FormatDuration(h.Date - started)</span>
                             }
                         </span>
                         <span class="muted history-date">@h.Date.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</span>
@@ -187,7 +187,7 @@ else
             @if (history.Count > 3)
             {
                 <button type="button" class="history-more" @onclick="() => hExpanded = !hExpanded" aria-expanded="@(hExpanded ? "true" : "false")">
-                    @(hExpanded ? "Згорнути" : $"Показати всі ({history.Count})")
+                    @(hExpanded ? L.T("Згорнути") : L.F("Показати всі ({0})", history.Count))
                     <span class="history-more-caret @(hExpanded ? "open" : "")">▾</span>
                 </button>
             }
@@ -199,17 +199,17 @@ else
             <div class="row discover-head">
                 <div class="search-group">
                     <form class="searchbar" @onsubmit="SubmitSearch">
-                        <input type="search" placeholder="Назва, тема чи категорія — напр. «історія» або «англійська»" aria-label="Пошук"
+                        <input type="search" placeholder="@L.T("Назва, тема чи категорія — напр. «історія» або «англійська»")" aria-label="@L.T("Пошук")"
                                @bind="draftQuery" @bind:event="oninput" @bind:after="QueryTyped" @ref="searchInput" />
                         <button type="submit" class="searchbar-submit">
                             <Icon Name="search" />
-                            <span>Пошук</span>
+                            <span>@L.T("Пошук")</span>
                         </button>
                     </form>
 
                     <div class="filter-wrap">
                         <button type="button" class="btn filter-btn @(ActiveFilters > 0 ? "on" : "")" @onclick="ToggleFilters"
-                                title="Фільтри" aria-label="Фільтри"
+                                title="@L.T("Фільтри")" aria-label="@L.T("Фільтри")"
                                 aria-haspopup="dialog" aria-expanded="@(filtersOpen ? "true" : "false")">
                             <Icon Name="filter" />
                             @if (ActiveFilters > 0) { <span class="filter-count">@ActiveFilters</span> }
@@ -218,41 +218,41 @@ else
                         @if (filtersOpen)
                         {
                             <div class="popover-backdrop" @onclick="CloseFilters"></div>
-                            <div class="filter-panel" role="dialog" aria-label="Фільтри пошуку">
-                                <label>Тип</label>
+                            <div class="filter-panel" role="dialog" aria-label="@L.T("Фільтри пошуку")">
+                                <label>@L.T("Тип")</label>
                                 <div class="segmented">
-                                    <button type="button" class="@(draftKind == "all" ? "on" : "")" @onclick='() => SetSearchKind("all")'>Усе</button>
-                                    <button type="button" class="@(draftKind == "tests" ? "on" : "")" @onclick='() => SetSearchKind("tests")'>Тести</button>
-                                    <button type="button" class="@(draftKind == "decks" ? "on" : "")" @onclick='() => SetSearchKind("decks")'>Картки</button>
+                                    <button type="button" class="@(draftKind == "all" ? "on" : "")" @onclick='() => SetSearchKind("all")'>@L.T("Усе")</button>
+                                    <button type="button" class="@(draftKind == "tests" ? "on" : "")" @onclick='() => SetSearchKind("tests")'>@L.T("Тести")</button>
+                                    <button type="button" class="@(draftKind == "decks" ? "on" : "")" @onclick='() => SetSearchKind("decks")'>@L.T("Картки")</button>
                                 </div>
 
-                                <label>Показати</label>
+                                <label>@L.T("Показати")</label>
                                 <div class="segmented">
-                                    <button type="button" class="@(!draftSaved ? "on" : "")" @onclick="() => SetSaved(false)">Усі</button>
+                                    <button type="button" class="@(!draftSaved ? "on" : "")" @onclick="() => SetSaved(false)">@L.T("Усі")</button>
                                     <button type="button" class="@(draftSaved ? "on" : "")" @onclick="() => SetSaved(true)">
-                                        <Icon Name="heart" /> Вподобані
+                                        <Icon Name="heart" /> @L.T("Вподобані")
                                     </button>
                                 </div>
 
                                 <div class="field">
-                                    <label for="f-topic">Тема</label>
-                                    <TopicPicker Id="f-topic" EmptyLabel="Усі теми" @bind-Value="draftTopic" @bind-Value:after="ApplyFilters" />
+                                    <label for="f-topic">@L.T("Тема")</label>
+                                    <TopicPicker Id="f-topic" EmptyLabel="@L.T("Усі теми")" @bind-Value="draftTopic" @bind-Value:after="ApplyFilters" />
                                 </div>
 
                                 <div class="field">
-                                    <label for="f-min">Не менше запитань / карток</label>
+                                    <label for="f-min">@L.T("Не менше запитань / карток")</label>
                                     <input id="f-min" type="number" min="0" @bind="draftMin" @bind:after="ApplyFilters" />
                                 </div>
 
                                 <div class="field">
-                                    <label for="f-sort">Сортування</label>
+                                    <label for="f-sort">@L.T("Сортування")</label>
                                     <select id="f-sort" @bind="draftSort" @bind:after="ApplyFilters">
-                                        <option value="new">Спершу нові</option>
-                                        <option value="old">Спершу старі</option>
+                                        <option value="new">@L.T("Спершу нові")</option>
+                                        <option value="old">@L.T("Спершу старі")</option>
                                     </select>
                                 </div>
 
-                                <button type="button" class="btn full" @onclick="ResetFilters">Скинути фільтри</button>
+                                <button type="button" class="btn full" @onclick="ResetFilters">@L.T("Скинути фільтри")</button>
                             </div>
                         }
                     </div>
@@ -271,7 +271,7 @@ else
                 else if (PanelItems.Count == 0)
                 {
                     <p class="muted discover-empty discover-overlay">
-                        @(IsSearching ? "Нічого не знайдено. Спробуйте інший запит або послабте фільтри." : "Поки що немає публічних матеріалів.")
+                        @(IsSearching ? L.T("Нічого не знайдено. Спробуйте інший запит або послабте фільтри.") : L.T("Поки що немає публічних матеріалів."))
                     </p>
                 }
 
@@ -283,13 +283,13 @@ else
                                 @if (item.Test is not null)
                                 {
                                     <TestCard Test="item.Test" ShowTopic="false">
-                                        <span class="discover-cat" style="--cat: @TopicColor(topic)">@(string.IsNullOrWhiteSpace(topic) ? "Без категорії" : topic)</span>
+                                        <span class="discover-cat" style="--cat: @TopicColor(topic)">@(string.IsNullOrWhiteSpace(topic) ? L.T("Без категорії") : L.T(topic))</span>
                                     </TestCard>
                                 }
                                 else if (item.Deck is not null)
                                 {
                                     <DeckCard Deck="item.Deck" ShowTopic="false">
-                                        <span class="discover-cat" style="--cat: @TopicColor(topic)">@(string.IsNullOrWhiteSpace(topic) ? "Без категорії" : topic)</span>
+                                        <span class="discover-cat" style="--cat: @TopicColor(topic)">@(string.IsNullOrWhiteSpace(topic) ? L.T("Без категорії") : L.T(topic))</span>
                                     </DeckCard>
                                 }
                             </div>
@@ -299,7 +299,7 @@ else
                         {
                             <div class="discover-item discover-filler" aria-hidden="true">
                                 <div class="item-card">
-                                    <span class="badge">Тест</span>
+                                    <span class="badge">@L.T("Тест")</span>
                                     <h3>&nbsp;</h3>
                                     <span class="muted deck-desc">&nbsp;<br />&nbsp;</span>
                                     <span class="muted">&nbsp;</span>
@@ -316,9 +316,9 @@ else
                     }
                     else
                     {
-                        <nav class="pager" aria-label="Сторінки">
+                        <nav class="pager" aria-label="@L.T("Сторінки")">
                             <button type="button" class="pager-btn" disabled="@(discoverPage == 1)"
-                                    @onclick="() => GoToPage(discoverPage - 1)" aria-label="Попередня сторінка">‹</button>
+                                    @onclick="() => GoToPage(discoverPage - 1)" aria-label="@L.T("Попередня сторінка")">‹</button>
                             @for (var p = 1; p <= DiscoverPages; p++)
                             {
                                 var num = p;
@@ -327,7 +327,7 @@ else
                                         @onclick="() => GoToPage(num)">@num</button>
                             }
                             <button type="button" class="pager-btn" disabled="@(discoverPage == DiscoverPages)"
-                                    @onclick="() => GoToPage(discoverPage + 1)" aria-label="Наступна сторінка">›</button>
+                                    @onclick="() => GoToPage(discoverPage + 1)" aria-label="@L.T("Наступна сторінка")">›</button>
                         </nav>
                     }
             </div>
@@ -510,7 +510,7 @@ else
         if (t < TimeSpan.Zero) t = TimeSpan.Zero;
         if (t.TotalHours >= 1) return $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}";
         if (t.TotalMinutes >= 1) return $"{t.Minutes}:{t.Seconds:00}";
-        return $"{t.Seconds} с";
+        return L.F("{0} с", t.Seconds);
     }
 
     // Колір теми в історії — так само, як у сітці: теми списку за абеткою, кожній свій колір.
@@ -655,6 +655,7 @@ else
     // Українські форми множини: 1 тест, 2 тести, 5 тестів.
     static string Plural(int n, string one, string few, string many)
     {
+        if (L.IsEnglish) return n == 1 ? one : many;   // форми вже перекладені: «public test» / «public tests»
         int m10 = n % 10, m100 = n % 100;
         if (m10 == 1 && m100 != 11) return one;
         if (m10 is >= 2 and <= 4 && m100 is < 12 or > 14) return few;
@@ -664,7 +665,7 @@ else
     async Task JoinByCode()
     {
         codeError = null;
-        if (string.IsNullOrWhiteSpace(code)) { codeError = "Введіть код тесту."; return; }
+        if (string.IsNullOrWhiteSpace(code)) { codeError = L.T("Введіть код тесту."); return; }
         try
         {
             var id = await Api.GetAsync<Guid>("api/tests/code/" + Uri.EscapeDataString(code.Trim()));

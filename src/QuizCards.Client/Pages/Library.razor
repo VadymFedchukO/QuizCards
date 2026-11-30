@@ -1,9 +1,9 @@
 @page "/library"
 @inject ApiClient Api
 
-<PageTitle>Бібліотека — QuizCards</PageTitle>
+<PageTitle>@L.T("Бібліотека — QuizCards")</PageTitle>
 
-<h1>Бібліотека</h1>
+<h1>@L.T("Бібліотека")</h1>
 
 <ErrorAlert Message="@error" />
 
@@ -13,16 +13,16 @@
 }
 else
 {
-    <h2>Мої тести (@lib.MyTests.Count)</h2>
-    @if (lib.MyTests.Count == 0) { <p class="muted">Немає.</p> }
+    <h2>@L.F("Мої тести ({0})", lib.MyTests.Count)</h2>
+    @if (lib.MyTests.Count == 0) { <p class="muted">@L.T("Немає.")</p> }
     <div class="grid">@foreach (var t in lib.MyTests) { <TestCard @key="t.Id" Test="t" LikeChanged="SyncLike" /> }</div>
 
-    <h2>Мої набори карток (@lib.MyDecks.Count)</h2>
-    @if (lib.MyDecks.Count == 0) { <p class="muted">Немає.</p> }
+    <h2>@L.F("Мої набори карток ({0})", lib.MyDecks.Count)</h2>
+    @if (lib.MyDecks.Count == 0) { <p class="muted">@L.T("Немає.")</p> }
     <div class="grid">@foreach (var d in lib.MyDecks) { <DeckCard @key="d.Id" Deck="d" /> }</div>
 
-    <h2>Вподобані (@lib.SavedTests.Count)</h2>
-    @if (lib.SavedTests.Count == 0) { <p class="muted">Знайдіть тест у пошуку і натисніть сердечко на його картці.</p> }
+    <h2>@L.F("Вподобані ({0})", lib.SavedTests.Count)</h2>
+    @if (lib.SavedTests.Count == 0) { <p class="muted">@L.T("Знайдіть тест у пошуку і натисніть сердечко на його картці.")</p> }
     <div class="grid">@foreach (var t in lib.SavedTests) { <TestCard @key="t.Id" Test="t" LikeChanged="SyncLike" /> }</div>
 }
 
