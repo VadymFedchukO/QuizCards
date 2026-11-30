@@ -64,6 +64,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(a => a.MaxScore).HasPrecision(8, 2);
             e.HasIndex(a => a.TestId);
             e.HasIndex(a => new { a.UserId, a.TestId });
+            // Не більше однієї незавершеної спроби тесту на користувача: подвійне «Почати»
+            // не створить зайву спробу і не обійде обмеження кількості спроб.
+            e.HasIndex(a => new { a.TestId, a.UserId })
+                .IsUnique()
+                .HasFilter("status = 'InProgress'")
+                .HasDatabaseName("ix_attempts_one_in_progress");
         });
 
         b.Entity<AttemptAnswer>(e =>

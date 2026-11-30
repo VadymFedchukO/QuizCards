@@ -115,6 +115,11 @@ namespace QuizCards.Server.Data.Migrations
                     b.HasIndex("TestId")
                         .HasDatabaseName("ix_attempts_test_id");
 
+                    b.HasIndex("TestId", "UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_attempts_one_in_progress")
+                        .HasFilter("status = 'InProgress'");
+
                     b.HasIndex("UserId", "TestId")
                         .HasDatabaseName("ix_attempts_user_id_test_id");
 

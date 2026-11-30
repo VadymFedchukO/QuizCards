@@ -111,7 +111,7 @@ public class GroupsController(AppDbContext db, TestPasswordVault vault) : ApiCon
                 }
             }
             db.GroupMembers.Add(new GroupMember { GroupId = id, UserId = UserId });
-            await db.SaveChangesAsync();
+            await db.TrySaveNewAsync(); // подвійний клік: другий запит бачить, що учасник уже є
         }
         return NoContent();
     }
@@ -228,7 +228,7 @@ public class GroupsController(AppDbContext db, TestPasswordVault vault) : ApiCon
         }
         else return NoContent();
 
-        await db.SaveChangesAsync();
+        await db.TrySaveNewAsync(); // той самий тест паралельно вже надали — результат однаковий
         return NoContent();
     }
 
@@ -267,7 +267,7 @@ public class GroupsController(AppDbContext db, TestPasswordVault vault) : ApiCon
         if (!await db.GroupDecks.AnyAsync(x => x.GroupId == id && x.DeckId == req.DeckId))
         {
             db.GroupDecks.Add(new GroupDeck { GroupId = id, DeckId = req.DeckId, AddedById = UserId });
-            await db.SaveChangesAsync();
+            await db.TrySaveNewAsync();
         }
         return NoContent();
     }

@@ -165,7 +165,7 @@ public class TestsController(AppDbContext db, AttemptService attempts, TestPassw
         }
 
         db.TestAccesses.Add(new TestAccess { UserId = UserId, TestId = id });
-        await db.SaveChangesAsync();
+        await db.TrySaveNewAsync(); // пароль надіслали двічі поспіль — доступ уже записано
         return NoContent();
     }
 
@@ -178,7 +178,7 @@ public class TestsController(AppDbContext db, AttemptService attempts, TestPassw
         if (!await db.SavedItems.AnyAsync(s => s.UserId == UserId && s.TestId == id))
         {
             db.SavedItems.Add(new SavedItem { UserId = UserId, TestId = id });
-            await db.SaveChangesAsync();
+            await db.TrySaveNewAsync();
         }
         return NoContent();
     }

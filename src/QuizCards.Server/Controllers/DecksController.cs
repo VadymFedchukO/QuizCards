@@ -106,7 +106,7 @@ public class DecksController(AppDbContext db) : ApiControllerBase
         if (!await db.SavedItems.AnyAsync(s => s.UserId == UserId && s.DeckId == id))
         {
             db.SavedItems.Add(new SavedItem { UserId = UserId, DeckId = id });
-            await db.SaveChangesAsync();
+            await db.TrySaveNewAsync();
         }
         return NoContent();
     }
@@ -156,23 +156,34 @@ public class DecksController(AppDbContext db) : ApiControllerBase
         var deck = await db.Decks.FindAsync(card.DeckId);
         if (deck is null || !await CanViewAsync(deck)) return Forbidden();
 
-        var p = await db.CardProgress.FindAsync(UserId, id);
+        var p = await ApplyReviewAsync(id, req.Quality);
+        // Першу оцінку картки паралельно вже записав інший запит — рахуємо від збереженого стану.
+        if (!await db.TrySaveNewAsync())
+        {
+            p = await ApplyReviewAsync(id, req.Quality);
+            await db.SaveChangesAsync();
+        }
+        return new ReviewResultDto(p.IntervalDays, p.DueAt);
+    }
+
+    /// <summary>Знаходить (або створює) прогрес картки і застосовує до нього оцінку за SM-2.</summary>
+    async Task<CardProgress> ApplyReviewAsync(Guid cardId, int quality)
+    {
+        var p = await db.CardProgress.FindAsync(UserId, cardId);
         if (p is null)
         {
-            p = new CardProgress { UserId = UserId, CardId = id };
+            p = new CardProgress { UserId = UserId, CardId = cardId };
             db.CardProgress.Add(p);
         }
 
-        var next = Sm2.Review(new Sm2State(p.Repetitions, p.EaseFactor, p.IntervalDays), req.Quality);
+        var next = Sm2.Review(new Sm2State(p.Repetitions, p.EaseFactor, p.IntervalDays), quality);
         var now = DateTimeOffset.UtcNow;
         p.Repetitions = next.Repetitions;
         p.EaseFactor = next.EaseFactor;
         p.IntervalDays = next.IntervalDays;
         p.LastReviewedAt = now;
         p.DueAt = now.AddDays(next.IntervalDays);
-        await db.SaveChangesAsync();
-
-        return new ReviewResultDto(p.IntervalDays, p.DueAt);
+        return p;
     }
 
     /// <summary>Чи може користувач відкрити набір: за видимістю або тому, що набір надано його групі.</summary>

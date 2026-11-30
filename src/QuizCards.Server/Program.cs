@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using Npgsql;
 using QuizCards.Server.Data;
 using QuizCards.Server.Services;
 using QuizCards.Shared;
@@ -12,8 +13,16 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.Configure<SupabaseOptions>(builder.Configuration.GetSection("Supabase"));
 
 // ---------- База даних: PostgreSQL у Supabase через Entity Framework Core ----------
+// Supabase у режимі Session pooler пропускає лише 15 одночасних з'єднань на проєкт.
+// Без обмеження пул Npgsql (до 100 з'єднань) під навантаженням перевищує цю межу,
+// і зайві запити падають з помилкою «max clients reached». Тому обмежуємо пул:
+// запити, яким не вистачило з'єднання, чекають у черзі, а не завершуються помилкою.
+const int MaxDbConnections = 10;
+var dbConnection = new NpgsqlConnectionStringBuilder(builder.Configuration.GetConnectionString("Db"));
+if (dbConnection.MaxPoolSize > MaxDbConnections) dbConnection.MaxPoolSize = MaxDbConnections;
+
 builder.Services.AddDbContext<AppDbContext>(o => o
-    .UseNpgsql(builder.Configuration.GetConnectionString("Db"))
+    .UseNpgsql(dbConnection.ConnectionString)
     .UseSnakeCaseNamingConvention());
 
 // ---------- Сервіси застосунку ----------

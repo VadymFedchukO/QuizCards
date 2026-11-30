@@ -44,8 +44,13 @@ public class AttemptService(AppDbContext db)
             MaxScore = test.Questions.Sum(q => q.Points)
         };
         db.Attempts.Add(attempt);
-        await db.SaveChangesAsync();
-        return (attempt, null);
+        if (await db.TrySaveNewAsync()) return (attempt, null);
+
+        // «Почати» натиснули кілька разів одночасно: спробу вже створив інший запит
+        // (база дозволяє лише одну незавершену) — повертаємо саме її.
+        var created = await db.Attempts.Include(a => a.Answers)
+            .FirstAsync(a => a.TestId == test.Id && a.UserId == userId && a.Status == AttemptStatus.InProgress);
+        return (created, null);
     }
 
     public static bool IsExpired(Attempt a) =>
@@ -70,6 +75,13 @@ public class AttemptService(AppDbContext db)
             existing = new AttemptAnswer { AttemptId = a.Id, QuestionId = questionId };
             db.AttemptAnswers.Add(existing);
         }
+        existing.Response = TestLogic.SerializeAnswer(answer);
+        existing.AnsweredAt = DateTimeOffset.UtcNow;
+        if (await db.TrySaveNewAsync()) return;
+
+        // Дві швидкі відповіді на одне запитання: першу відповідь щойно записав паралельний запит.
+        // Оновлюємо вже створений рядок.
+        existing = await db.AttemptAnswers.FirstAsync(x => x.AttemptId == a.Id && x.QuestionId == questionId);
         existing.Response = TestLogic.SerializeAnswer(answer);
         existing.AnsweredAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync();

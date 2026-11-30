@@ -272,7 +272,9 @@ public class AuthController(AppDbContext db, SupabaseAuthClient auth, VerifyAtte
         {
             p = new Profile { Id = id, PublicId = await UniquePublicIdAsync(), Email = email, DisplayName = displayName ?? email.Split('@')[0] };
             db.Profiles.Add(p);
-            await db.SaveChangesAsync();
+            // Перший вхід з двох вкладок одночасно: профіль уже створив інший запит — беремо його.
+            if (!await db.TrySaveNewAsync())
+                p = await db.Profiles.FirstAsync(x => x.Id == id);
         }
         else if (string.IsNullOrEmpty(p.PublicId))
         {
