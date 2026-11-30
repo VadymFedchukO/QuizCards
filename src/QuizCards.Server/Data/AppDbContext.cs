@@ -17,6 +17,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<CardProgress> CardProgress => Set<CardProgress>();
     public DbSet<SavedItem> SavedItems => Set<SavedItem>();
     public DbSet<TestAccess> TestAccesses => Set<TestAccess>();
+    public DbSet<Group> Groups => Set<Group>();
+    public DbSet<GroupMember> GroupMembers => Set<GroupMember>();
+    public DbSet<GroupTest> GroupTests => Set<GroupTest>();
+    public DbSet<GroupDeck> GroupDecks => Set<GroupDeck>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
     {
@@ -28,7 +32,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
     protected override void OnModelCreating(ModelBuilder b)
     {
-        b.Entity<Profile>().Property(p => p.Id).ValueGeneratedNever();
+        b.Entity<Profile>(e =>
+        {
+            e.Property(p => p.Id).ValueGeneratedNever();
+            e.Property(p => p.PublicId).HasMaxLength(6);
+            e.HasIndex(p => p.PublicId).IsUnique();
+        });
 
         b.Entity<Test>(e =>
         {
@@ -86,6 +95,39 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasKey(a => new { a.UserId, a.TestId });
             e.HasOne<Test>().WithMany().HasForeignKey(a => a.TestId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<Profile>().WithMany().HasForeignKey(a => a.UserId);
+        });
+
+        b.Entity<Group>(e =>
+        {
+            e.Property(g => g.Name).HasMaxLength(60);
+            e.HasOne<Profile>().WithMany().HasForeignKey(g => g.OwnerId);
+            e.HasMany(g => g.Members).WithOne().HasForeignKey(m => m.GroupId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(g => g.Code).IsUnique();
+        });
+
+        b.Entity<GroupMember>(e =>
+        {
+            e.HasKey(m => new { m.GroupId, m.UserId });
+            e.HasOne<Profile>().WithMany().HasForeignKey(m => m.UserId);
+            e.HasIndex(m => m.UserId);
+        });
+
+        b.Entity<GroupTest>(e =>
+        {
+            e.HasKey(x => new { x.GroupId, x.TestId });
+            e.HasOne<Group>().WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Test).WithMany().HasForeignKey(x => x.TestId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Profile>().WithMany().HasForeignKey(x => x.AddedById);
+            e.HasIndex(x => x.TestId);
+        });
+
+        b.Entity<GroupDeck>(e =>
+        {
+            e.HasKey(x => new { x.GroupId, x.DeckId });
+            e.HasOne<Group>().WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Deck).WithMany().HasForeignKey(x => x.DeckId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Profile>().WithMany().HasForeignKey(x => x.AddedById);
+            e.HasIndex(x => x.DeckId);
         });
 
         b.Entity<SavedItem>(e =>

@@ -17,6 +17,7 @@ else
     <div class="stats">
         <div class="stat"><b>@data.AttemptCount</b><span class="muted">завершених спроб</span></div>
         <div class="stat"><b>@data.AveragePercent %</b><span class="muted">середній результат</span></div>
+        <div class="stat"><b>@(data.AverageSeconds is int avg ? DurationPicker.Format(avg) : "—")</b><span class="muted">середній час проходження</span></div>
         <div class="stat"><b>@data.Questions.Count(q => q.IsHard)</b><span class="muted">складних запитань</span></div>
     </div>
 
@@ -68,13 +69,14 @@ else
         <h2>Учасники</h2>
         <div class="box">
             <table>
-                <tr><th>Учасник</th><th>Бали</th><th>%</th><th>Дата</th></tr>
+                <tr><th>Учасник</th><th>Бали</th><th>%</th><th>Час</th><th>Дата</th></tr>
                 @foreach (var a in data.Attempts)
                 {
                     <tr>
                         <td>@a.UserName</td>
                         <td>@a.Score.ToString("0.##") / @a.MaxScore.ToString("0.##")</td>
                         <td>@a.Percent %</td>
+                        <td>@(a.DurationSeconds is int s ? DurationPicker.Format(s) : "—")</td>
                         <td class="muted">@a.FinishedAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
                     </tr>
                 }

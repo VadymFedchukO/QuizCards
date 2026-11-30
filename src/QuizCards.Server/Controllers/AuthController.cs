@@ -213,7 +213,43 @@ public class AuthController(AppDbContext db, SupabaseAuthClient auth, VerifyAtte
     {
         var p = await db.Profiles.FindAsync(UserId);
         if (p is null) return NotFoundError();
-        return new ProfileDto { DisplayName = p.DisplayName, Email = p.Email, AvatarUrl = p.AvatarUrl };
+        return new ProfileDto { Id = p.Id, PublicId = p.PublicId, DisplayName = p.DisplayName, Email = p.Email, AvatarUrl = p.AvatarUrl };
+    }
+
+    /// <summary>Особиста аналітика: час за тестами, пройдені тести, улюблена тема, власні тести й набори.</summary>
+    [HttpGet("me/stats")]
+    public async Task<ProfileStatsDto> MyStats()
+    {
+        // Включно з архівом: архів лише ховає спроби з історії, але навчання було.
+        var finished = await db.Attempts
+            .Where(a => a.UserId == UserId && a.Status != AttemptStatus.InProgress && a.FinishedAt != null)
+            .Select(a => new { a.TestId, a.StartedAt, FinishedAt = a.FinishedAt!.Value, a.Test.Topic })
+            .ToListAsync();
+
+        // Одна спроба рахується не довше 3 годин — щоб забута відкрита вкладка не спотворювала підсумок.
+        var maxPerAttempt = TimeSpan.FromHours(3);
+        long seconds = finished.Sum(a =>
+        {
+            var d = a.FinishedAt - a.StartedAt;
+            if (d < TimeSpan.Zero) d = TimeSpan.Zero;
+            return (long)(d > maxPerAttempt ? maxPerAttempt : d).TotalSeconds;
+        });
+
+        var favorite = finished.Where(a => !string.IsNullOrWhiteSpace(a.Topic))
+            .GroupBy(a => a.Topic!.Trim())
+            .OrderByDescending(g => g.Count()).ThenByDescending(g => g.Max(a => a.FinishedAt))
+            .FirstOrDefault();
+
+        return new ProfileStatsDto
+        {
+            StudySeconds = seconds,
+            TestsPassed = finished.Select(a => a.TestId).Distinct().Count(),
+            AttemptsCount = finished.Count,
+            FavoriteTopic = favorite?.Key,
+            FavoriteTopicAttempts = favorite?.Count() ?? 0,
+            MyTests = await db.Tests.CountAsync(t => t.AuthorId == UserId),
+            MyDecks = await db.Decks.CountAsync(d => d.AuthorId == UserId),
+        };
     }
 
     [HttpPut("me")]
@@ -225,7 +261,7 @@ public class AuthController(AppDbContext db, SupabaseAuthClient auth, VerifyAtte
         p.DisplayName = dto.DisplayName.Trim();
         p.AvatarUrl = dto.AvatarUrl;
         await db.SaveChangesAsync();
-        return new ProfileDto { DisplayName = p.DisplayName, Email = p.Email, AvatarUrl = p.AvatarUrl };
+        return new ProfileDto { Id = p.Id, PublicId = p.PublicId, DisplayName = p.DisplayName, Email = p.Email, AvatarUrl = p.AvatarUrl };
     }
 
     /// <summary>Створює рядок у profiles, якщо його ще немає.</summary>
@@ -234,11 +270,25 @@ public class AuthController(AppDbContext db, SupabaseAuthClient auth, VerifyAtte
         var p = await db.Profiles.FirstOrDefaultAsync(x => x.Id == id);
         if (p is null)
         {
-            p = new Profile { Id = id, Email = email, DisplayName = displayName ?? email.Split('@')[0] };
+            p = new Profile { Id = id, PublicId = await UniquePublicIdAsync(), Email = email, DisplayName = displayName ?? email.Split('@')[0] };
             db.Profiles.Add(p);
             await db.SaveChangesAsync();
         }
+        else if (string.IsNullOrEmpty(p.PublicId))
+        {
+            p.PublicId = await UniquePublicIdAsync();
+            await db.SaveChangesAsync();
+        }
         return p;
+    }
+
+    async Task<string> UniquePublicIdAsync()
+    {
+        while (true)
+        {
+            var code = Queries.NewAccessCode();
+            if (!await db.Profiles.AnyAsync(x => x.PublicId == code)) return code;
+        }
     }
 
     static AuthResponse ToResponse(SupabaseAuthClient.Session s, Profile p) =>

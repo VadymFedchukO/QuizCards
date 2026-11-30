@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using QuizCards.Server.Data;
 using QuizCards.Server.Services;
@@ -41,20 +42,22 @@ public class HomeController(AppDbContext db, StorageService storage) : ApiContro
         if (status == "unfinished" && kind == "decks") return [];
         DateTimeOffset? since = days > 0 ? DateTimeOffset.UtcNow.AddDays(-days) : null;
         string text = (q ?? "").Trim();
-        string pattern = $"%{text}%";
+        // Запит має збігатися з початком назви чи теми або з початком будь-якого слова в них:
+        // «ка» знаходить «Каток», але не «Математика» чи «перевірка».
+        string pattern = WordStartPattern(text);
         // Якщо запит — дата, шукаємо записи за цю добу, а не за назвою.
         var day = ParseDay(text, tz);
         var items = new List<HistoryItemDto>();
 
         if (kind is "all" or "tests")
         {
-            var attempts = db.Attempts.Where(a => a.UserId == UserId && a.Status != AttemptStatus.InProgress && a.FinishedAt != null);
+            var attempts = db.Attempts.Where(a => a.UserId == UserId && a.Status != AttemptStatus.InProgress && a.FinishedAt != null && a.ArchivedAt == null);
             if (since != null) attempts = attempts.Where(a => a.FinishedAt >= since);
             if (day is { } d1)
                 attempts = attempts.Where(a => a.FinishedAt >= d1.From && a.FinishedAt < d1.To);
             else if (text.Length > 0)
-                attempts = attempts.Where(a => a.Test.AccessCode.ToUpper() == text.ToUpper() || EF.Functions.ILike(a.Test.Title, pattern)
-                                               || EF.Functions.ILike(a.Test.Topic ?? "", pattern));
+                attempts = attempts.Where(a => a.Test.AccessCode.ToUpper() == text.ToUpper() || Regex.IsMatch(a.Test.Title, pattern, RegexOptions.IgnoreCase)
+                                               || Regex.IsMatch(a.Test.Topic ?? "", pattern, RegexOptions.IgnoreCase));
             attempts = sort == "old" ? attempts.OrderBy(a => a.FinishedAt) : attempts.OrderByDescending(a => a.FinishedAt);
 
             if (status != "unfinished")
@@ -84,8 +87,8 @@ public class HomeController(AppDbContext db, StorageService storage) : ApiContro
                 if (day is { } d2)
                     open = open.Where(a => a.StartedAt >= d2.From && a.StartedAt < d2.To);
                 else if (text.Length > 0)
-                    open = open.Where(a => a.Test.AccessCode.ToUpper() == text.ToUpper() || EF.Functions.ILike(a.Test.Title, pattern)
-                                           || EF.Functions.ILike(a.Test.Topic ?? "", pattern));
+                    open = open.Where(a => a.Test.AccessCode.ToUpper() == text.ToUpper() || Regex.IsMatch(a.Test.Title, pattern, RegexOptions.IgnoreCase)
+                                           || Regex.IsMatch(a.Test.Topic ?? "", pattern, RegexOptions.IgnoreCase));
 
                 items.AddRange(await open.OrderByDescending(a => a.StartedAt).Take(50).Select(a => new HistoryItemDto
                 {
@@ -121,13 +124,28 @@ public class HomeController(AppDbContext db, StorageService storage) : ApiContro
                             Date = g.Max(p => p.LastReviewedAt)!.Value
                         };
             if (day is { } d3) decks = decks.Where(d => d.Date >= d3.From && d.Date < d3.To);
-            else if (text.Length > 0) decks = decks.Where(d => EF.Functions.ILike(d.Title, pattern) || EF.Functions.ILike(d.Topic ?? "", pattern));
+            else if (text.Length > 0) decks = decks.Where(d => Regex.IsMatch(d.Title, pattern, RegexOptions.IgnoreCase) || Regex.IsMatch(d.Topic ?? "", pattern, RegexOptions.IgnoreCase));
             decks = sort == "old" ? decks.OrderBy(d => d.Date) : decks.OrderByDescending(d => d.Date);
             items.AddRange(await decks.Take(50).ToListAsync());
         }
 
         var ordered = sort == "old" ? items.OrderBy(i => i.Date) : items.OrderByDescending(i => i.Date);
         return ordered.Take(50).ToList();
+    }
+
+    /// <summary>
+    /// Регулярний вираз PostgreSQL: текст на початку рядка або одразу після пробілу, дужки, лапок чи розділового знака.
+    /// Роздільники перелічені явно, бо класи на кшталт [[:alnum:]] залежать від локалі БД і можуть не знати кирилиці.
+    /// </summary>
+    static string WordStartPattern(string text)
+    {
+        var escaped = new System.Text.StringBuilder();
+        foreach (var c in text)
+        {
+            if (@"\^$.|?*+()[]{}".Contains(c)) escaped.Append('\\');
+            escaped.Append(c);
+        }
+        return @"(^|[\s(\[{«»""'„“”‘’`\-–—,.:;/!?])" + escaped;
     }
 
     /// <summary>
@@ -156,8 +174,6 @@ public class HomeController(AppDbContext db, StorageService storage) : ApiContro
         SavedTests = await db.Tests.Where(t => db.SavedItems.Any(s => s.UserId == UserId && s.TestId == t.Id) && t.Visibility != Visibility.Private)
             .ToSummaries(db, UserId).ToListAsync(),
         MyDecks = await db.Decks.Where(d => d.AuthorId == UserId).OrderByDescending(d => d.CreatedAt)
-            .ToSummaries(db, UserId).ToListAsync(),
-        SavedDecks = await db.Decks.Where(d => db.SavedItems.Any(s => s.UserId == UserId && s.DeckId == d.Id) && d.Visibility != Visibility.Private)
             .ToSummaries(db, UserId).ToListAsync()
     };
 
@@ -198,6 +214,8 @@ public class HomeController(AppDbContext db, StorageService storage) : ApiContro
     {
         var words = SearchPatterns(q);
         string topicPattern = $"%{(topic ?? "").Trim()}%";
+        string rawQuery = (q ?? "").Trim().Replace("\\", "").Replace("%", "").Replace("_", "");
+        string? prefix = rawQuery.Length > 0 ? rawQuery + "%" : null;
         var result = new SearchResultDto();
 
         if (kind is "all" or "tests")
@@ -209,7 +227,9 @@ public class HomeController(AppDbContext db, StorageService storage) : ApiContro
             foreach (var p in words)
                 tests = tests.Where(t => EF.Functions.ILike(t.Title, p) || EF.Functions.ILike(t.Topic ?? "", p)
                                          || EF.Functions.ILike(t.Description ?? "", p));
-            tests = sort == "old" ? tests.OrderBy(t => t.CreatedAt) : tests.OrderByDescending(t => t.CreatedAt);
+            // Спершу ті, чия назва починається із запиту (щоб вони не випали за ліміт 50), далі — за датою.
+            var ranked = tests.OrderByDescending(t => prefix != null && EF.Functions.ILike(t.Title, prefix));
+            tests = sort == "old" ? ranked.ThenBy(t => t.CreatedAt) : ranked.ThenByDescending(t => t.CreatedAt);
             result.Tests = await tests.Take(50).ToSummaries(db, UserId).ToListAsync();
         }
 
@@ -221,7 +241,8 @@ public class HomeController(AppDbContext db, StorageService storage) : ApiContro
             foreach (var p in words)
                 decks = decks.Where(d => EF.Functions.ILike(d.Title, p) || EF.Functions.ILike(d.Topic ?? "", p)
                                          || EF.Functions.ILike(d.Description ?? "", p));
-            decks = sort == "old" ? decks.OrderBy(d => d.CreatedAt) : decks.OrderByDescending(d => d.CreatedAt);
+            var ranked = decks.OrderByDescending(d => prefix != null && EF.Functions.ILike(d.Title, prefix));
+            decks = sort == "old" ? ranked.ThenBy(d => d.CreatedAt) : ranked.ThenByDescending(d => d.CreatedAt);
             result.Decks = await decks.Take(50).ToSummaries(db, UserId).ToListAsync();
         }
         return result;

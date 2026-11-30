@@ -16,7 +16,7 @@
             <Icon Name="heart" />
         </button>
     </div>
-    <h3>@Test.Title</h3>
+    <h3>@if (ShowTitleLabel) { <span class="title-label">Назва: </span> }@Test.Title</h3>
     @if (ShowTopic && !string.IsNullOrEmpty(Test.Topic))
     {
         <span class="muted">Тема: @Test.Topic</span>
@@ -32,6 +32,8 @@
     [Parameter, EditorRequired] public TestSummaryDto Test { get; set; } = default!;
     /// <summary>false — коли тему вже підписано під карткою (ряд на головній).</summary>
     [Parameter] public bool ShowTopic { get; set; } = true;
+    /// <summary>true — перед назвою тесту пишемо «Назва:» (сторінка групи).</summary>
+    [Parameter] public bool ShowTitleLabel { get; set; }
     /// <summary>Викликається після того, як тест додали у вподобані або прибрали звідти.</summary>
     [Parameter] public EventCallback<TestSummaryDto> LikeChanged { get; set; }
     /// <summary>Додатковий вміст унизу картки (напр. категорія на головній).</summary>

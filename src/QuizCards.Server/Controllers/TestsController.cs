@@ -15,7 +15,7 @@ public class TestsController(AppDbContext db, AttemptService attempts, TestPassw
     {
         var t = await db.Tests.Include(x => x.Author).Include(x => x.Questions).FirstOrDefaultAsync(x => x.Id == id);
         if (t is null) return NotFoundError("Тест не знайдено");
-        if (!Queries.CanView(t.AuthorId, t.Visibility, UserId)) return Forbidden();
+        if (!await CanViewAsync(t)) return Forbidden();
 
         if (await IsLockedAsync(t))
             return new TestDetailsDto
@@ -57,7 +57,7 @@ public class TestsController(AppDbContext db, AttemptService attempts, TestPassw
     public async Task<ActionResult<Guid>> ByCode(string code)
     {
         var t = await db.Tests.FirstOrDefaultAsync(x => x.AccessCode == code.Trim().ToUpper());
-        if (t is null || !Queries.CanView(t.AuthorId, t.Visibility, UserId)) return NotFoundError("Тест з таким кодом не знайдено");
+        if (t is null || !await CanViewAsync(t)) return NotFoundError("Тест з таким кодом не знайдено");
         return t.Id;
     }
 
@@ -131,7 +131,7 @@ public class TestsController(AppDbContext db, AttemptService attempts, TestPassw
     {
         var t = await attempts.LoadTestAsync(id);
         if (t is null) return NotFoundError("Тест не знайдено");
-        if (!Queries.CanView(t.AuthorId, t.Visibility, UserId)) return Forbidden();
+        if (!await CanViewAsync(t)) return Forbidden();
         if (await IsLockedAsync(t)) return PasswordRequired();
 
         var dto = TestLogic.ToEditDto(t);
@@ -155,7 +155,7 @@ public class TestsController(AppDbContext db, AttemptService attempts, TestPassw
     public async Task<IActionResult> Unlock(Guid id, UnlockDto dto)
     {
         var t = await db.Tests.FindAsync(id);
-        if (t is null || !Queries.CanView(t.AuthorId, t.Visibility, UserId)) return NotFoundError("Тест не знайдено");
+        if (t is null || !await CanViewAsync(t)) return NotFoundError("Тест не знайдено");
         if (!await IsLockedAsync(t)) return NoContent();
 
         if (!PasswordHasher.Verify(dto.Password.Trim(), t.PasswordHash!))
@@ -173,7 +173,7 @@ public class TestsController(AppDbContext db, AttemptService attempts, TestPassw
     public async Task<IActionResult> Save(Guid id)
     {
         var t = await db.Tests.FindAsync(id);
-        if (t is null || !Queries.CanView(t.AuthorId, t.Visibility, UserId)) return NotFoundError("Тест не знайдено");
+        if (t is null || !await CanViewAsync(t)) return NotFoundError("Тест не знайдено");
         if (await IsLockedAsync(t)) return PasswordRequired();
         if (!await db.SavedItems.AnyAsync(s => s.UserId == UserId && s.TestId == id))
         {
@@ -196,7 +196,7 @@ public class TestsController(AppDbContext db, AttemptService attempts, TestPassw
     {
         var t = await attempts.LoadTestAsync(id);
         if (t is null) return NotFoundError("Тест не знайдено");
-        if (!Queries.CanView(t.AuthorId, t.Visibility, UserId)) return Forbidden();
+        if (!await CanViewAsync(t)) return Forbidden();
         if (await IsLockedAsync(t)) return PasswordRequired();
 
         var (attempt, error) = await attempts.StartAsync(t, UserId);
@@ -228,10 +228,12 @@ public class TestsController(AppDbContext db, AttemptService attempts, TestPassw
                 Score = a.Score,
                 MaxScore = a.MaxScore,
                 Percent = p,
-                FinishedAt = a.FinishedAt
+                FinishedAt = a.FinishedAt,
+                DurationSeconds = TestLogic.DurationSeconds(a.StartedAt, a.FinishedAt)
             });
         }
         result.AveragePercent = done.Count == 0 ? 0 : (int)Math.Round(result.Attempts.Average(x => x.Percent));
+        result.AverageSeconds = TestLogic.AverageSeconds(result.Attempts.Select(x => x.DurationSeconds));
 
         foreach (var q in t.Questions.OrderBy(q => q.Position))
         {
@@ -249,10 +251,21 @@ public class TestsController(AppDbContext db, AttemptService attempts, TestPassw
         return result;
     }
 
-    /// <summary>Тест «Приватний», користувач не автор і ще не вводив правильний пароль.</summary>
+    /// <summary>Тест «Приватний», користувач не автор, ще не вводив правильний пароль і не отримав тест через групу.</summary>
     async Task<bool> IsLockedAsync(Test t) =>
         t.Visibility == Visibility.Password && t.PasswordHash != null && t.AuthorId != UserId
-        && !await db.TestAccesses.AnyAsync(a => a.TestId == t.Id && a.UserId == UserId);
+        && !await db.TestAccesses.AnyAsync(a => a.TestId == t.Id && a.UserId == UserId)
+        && !await SharedWithMeAsync(t.Id);
+
+    /// <summary>Чи може користувач відкрити тест: за видимістю або тому, що тест надано його групі.</summary>
+    async Task<bool> CanViewAsync(Test t) =>
+        Queries.CanView(t.AuthorId, t.Visibility, UserId) || await SharedWithMeAsync(t.Id);
+
+    /// <summary>Тест надано (і термін ще не минув) групі, в якій бере участь користувач.</summary>
+    Task<bool> SharedWithMeAsync(Guid testId) =>
+        db.GroupTests.AnyAsync(gt => gt.TestId == testId
+            && (gt.ExpiresAt == null || gt.ExpiresAt > DateTimeOffset.UtcNow)
+            && db.GroupMembers.Any(m => m.GroupId == gt.GroupId && m.UserId == UserId));
 
     ObjectResult PasswordRequired() => Error("Цей тест захищено паролем.", StatusCodes.Status403Forbidden, "password_required");
 

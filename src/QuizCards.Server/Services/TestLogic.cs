@@ -239,6 +239,19 @@ public static class TestLogic
     public static int Percent(decimal score, decimal max) =>
         max <= 0 ? 0 : (int)Math.Round(score / max * 100, MidpointRounding.AwayFromZero);
 
+    /// <summary>Тривалість спроби в секундах; null, якщо спробу не завершено.</summary>
+    public static int? DurationSeconds(DateTimeOffset startedAt, DateTimeOffset? finishedAt) =>
+        finishedAt is { } f ? (int)Math.Max(0, (f - startedAt).TotalSeconds) : null;
+
+    /// <summary>Середній час проходження в секундах; null, якщо немає жодної відомої тривалості.
+    /// Як і в профілі, спроба рахується не довше 3 годин — щоб забута вкладка не спотворювала середнє.</summary>
+    public static int? AverageSeconds(IEnumerable<int?> durations)
+    {
+        const int maxPerAttempt = 3 * 3600;
+        var known = durations.Where(d => d != null).Select(d => Math.Min(d!.Value, maxPerAttempt)).ToList();
+        return known.Count == 0 ? null : (int)Math.Round(known.Average());
+    }
+
     static List<T> Shuffle<T>(List<T> items, Random rng)
     {
         var copy = items.ToList();

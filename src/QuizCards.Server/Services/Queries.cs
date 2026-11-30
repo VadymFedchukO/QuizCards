@@ -29,6 +29,7 @@ public static class Queries
             Title = d.Title,
             Description = d.Description,
             Topic = d.Topic,
+            CoverUrl = d.CoverUrl,
             AuthorName = d.Author.DisplayName,
             CardCount = d.Cards.Count,
             Visibility = d.Visibility,

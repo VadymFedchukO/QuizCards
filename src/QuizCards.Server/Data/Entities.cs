@@ -8,6 +8,9 @@ namespace QuizCards.Server.Data;
 public class Profile
 {
     public Guid Id { get; set; }
+
+    /// <summary>Коротке публічне ID, яке бачить користувач: 6 унікальних символів (цифри й літери).</summary>
+    public string PublicId { get; set; } = "";
     public string DisplayName { get; set; } = "";
     public string Email { get; set; } = "";
     public string? AvatarUrl { get; set; }
@@ -97,6 +100,9 @@ public class Attempt
     public DateTimeOffset? FinishedAt { get; set; }
     public decimal Score { get; set; }
     public decimal MaxScore { get; set; }
+
+    /// <summary>Коли користувач переніс спробу в архів. null — спроба видима в історії; архів можна відновити.</summary>
+    public DateTimeOffset? ArchivedAt { get; set; }
     public List<AttemptAnswer> Answers { get; set; } = new();
 }
 
@@ -122,6 +128,8 @@ public class Deck
     public string Title { get; set; } = "";
     public string? Description { get; set; }
     public string? Topic { get; set; }
+    /// <summary>Заставка набору — вертикальне фото у форматі екрана телефона.</summary>
+    public string? CoverUrl { get; set; }
     public Visibility Visibility { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public List<Card> Cards { get; set; } = new();
@@ -168,4 +176,65 @@ public class SavedItem
     public Guid? DeckId { get; set; }
     public Deck? Deck { get; set; }
     public DateTimeOffset SavedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>Група користувачів. До неї приєднуються за кодом або за назвою.</summary>
+public class Group
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = "";
+
+    /// <summary>Короткий код для приєднання (як у тестів).</summary>
+    public string Code { get; set; } = "";
+    public Guid OwnerId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    /// <summary>
+    /// Хеш пароля приватної групи; null — група відкрита.
+    /// Приватну групу не видно в пошуку за назвою (лише за точним кодом), а приєднатися можна тільки з паролем.
+    /// </summary>
+    public string? PasswordHash { get; set; }
+
+    /// <summary>Зашифрована копія пароля — щоб автор групи міг його подивитися і передати учасникам.</summary>
+    public string? PasswordEncrypted { get; set; }
+
+    public List<GroupMember> Members { get; set; } = new();
+}
+
+/// <summary>Учасник групи (автор групи теж є учасником).</summary>
+public class GroupMember
+{
+    public Guid GroupId { get; set; }
+    public Guid UserId { get; set; }
+    public DateTimeOffset JoinedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    /// <summary>Автор групи дозволив цьому учаснику додавати свої тести в групу.</summary>
+    public bool CanShare { get; set; }
+}
+
+/// <summary>Тест, наданий групі. Учасники групи можуть його відкрити й пройти (без пароля).</summary>
+public class GroupTest
+{
+    public Guid GroupId { get; set; }
+    public Guid TestId { get; set; }
+    public Test Test { get; set; } = null!;
+
+    /// <summary>Хто додав тест (автор групи або учасник з дозволом).</summary>
+    public Guid AddedById { get; set; }
+    public DateTimeOffset AddedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    /// <summary>До якого моменту тест доступний групі; null — доки існує група.</summary>
+    public DateTimeOffset? ExpiresAt { get; set; }
+}
+
+/// <summary>Набір флешкарток, наданий групі. Учасники групи можуть його відкрити й вивчати, навіть якщо він приватний.</summary>
+public class GroupDeck
+{
+    public Guid GroupId { get; set; }
+    public Guid DeckId { get; set; }
+    public Deck Deck { get; set; } = null!;
+
+    /// <summary>Хто додав набір (автор групи або учасник з дозволом).</summary>
+    public Guid AddedById { get; set; }
+    public DateTimeOffset AddedAt { get; set; } = DateTimeOffset.UtcNow;
 }

@@ -47,9 +47,27 @@ public record AuthResponse(
 
 public class ProfileDto
 {
+    public Guid Id { get; set; }
+    public string PublicId { get; set; } = "";
     public string DisplayName { get; set; } = "";
     public string Email { get; set; } = "";
     public string? AvatarUrl { get; set; }
+}
+
+/// <summary>Коротка особиста аналітика на сторінці профілю.</summary>
+public class ProfileStatsDto
+{
+    /// <summary>Сумарний час проходження тестів (секунди).</summary>
+    public long StudySeconds { get; set; }
+    /// <summary>Скільки різних тестів пройдено.</summary>
+    public int TestsPassed { get; set; }
+    /// <summary>Скільки всього завершених спроб.</summary>
+    public int AttemptsCount { get; set; }
+    /// <summary>Тема, тести якої проходили найчастіше (null — немає даних).</summary>
+    public string? FavoriteTopic { get; set; }
+    public int FavoriteTopicAttempts { get; set; }
+    public int MyTests { get; set; }
+    public int MyDecks { get; set; }
 }
 
 public record UploadResult(string Url);
@@ -230,6 +248,7 @@ public class AttemptHistoryDto
     public decimal MaxScore { get; set; }
     public int Percent { get; set; }
     public DateTimeOffset? FinishedAt { get; set; }
+    public DateTimeOffset? ArchivedAt { get; set; }
 }
 
 /// <summary>Запис в історії на головній: пройдений тест або вивчення набору карток.</summary>
@@ -268,6 +287,8 @@ public class AnalyticsAttemptDto
     public decimal MaxScore { get; set; }
     public int Percent { get; set; }
     public DateTimeOffset? FinishedAt { get; set; }
+    /// <summary>Час проходження в секундах (null, якщо невідомий).</summary>
+    public int? DurationSeconds { get; set; }
 }
 
 public class AnalyticsQuestionDto
@@ -285,6 +306,8 @@ public class AnalyticsDto
     public string Title { get; set; } = "";
     public int AttemptCount { get; set; }
     public int AveragePercent { get; set; }
+    /// <summary>Середній час проходження в секундах (null, якщо немає спроб із відомою тривалістю).</summary>
+    public int? AverageSeconds { get; set; }
 
     /// <summary>Кількість спроб у діапазонах 0–19 %, 20–39 %, …, 80–100 %.</summary>
     public int[] Distribution { get; set; } = new int[5];
@@ -308,6 +331,7 @@ public class DeckEditDto
     public string Title { get; set; } = "";
     public string? Description { get; set; }
     public string? Topic { get; set; }
+    public string? CoverUrl { get; set; }
     public Visibility Visibility { get; set; } = Visibility.Private;
     public List<CardEditDto> Cards { get; set; } = new();
 }
@@ -318,6 +342,7 @@ public class DeckSummaryDto
     public string Title { get; set; } = "";
     public string? Description { get; set; }
     public string? Topic { get; set; }
+    public string? CoverUrl { get; set; }
     public string AuthorName { get; set; } = "";
     public int CardCount { get; set; }
     public Visibility Visibility { get; set; }
@@ -379,7 +404,6 @@ public class LibraryDto
     public List<TestSummaryDto> MyTests { get; set; } = new();
     public List<TestSummaryDto> SavedTests { get; set; } = new();
     public List<DeckSummaryDto> MyDecks { get; set; } = new();
-    public List<DeckSummaryDto> SavedDecks { get; set; } = new();
 }
 
 /// <summary>Блок «Може вас зацікавити» на головній: тести й набори карток усіх тем упереміш.</summary>
@@ -400,3 +424,105 @@ public class SearchResultDto
     public List<TestSummaryDto> Tests { get; set; } = new();
     public List<DeckSummaryDto> Decks { get; set; } = new();
 }
+
+/// <summary>Група у списку «Групи».</summary>
+public class GroupDto
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = "";
+    /// <summary>Код показуємо лише учасникам групи.</summary>
+    public string Code { get; set; } = "";
+    public string OwnerName { get; set; } = "";
+    public int MemberCount { get; set; }
+    public int TestCount { get; set; }
+    public bool IsOwner { get; set; }
+    public bool IsMember { get; set; }
+    /// <summary>Приватна група: приєднатися можна лише з паролем.</summary>
+    public bool IsPrivate { get; set; }
+}
+
+/// <summary>Сторінка групи: учасники і надані тести.</summary>
+public class GroupDetailsDto
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = "";
+    public string Code { get; set; } = "";
+    public string OwnerName { get; set; } = "";
+    public bool IsOwner { get; set; }
+    /// <summary>Чи може поточний користувач додавати тести (автор — завжди).</summary>
+    public bool CanShare { get; set; }
+    public bool IsPrivate { get; set; }
+    /// <summary>Пароль приватної групи — лише для автора групи (null, якщо копії немає).</summary>
+    public string? Password { get; set; }
+    public List<GroupMemberDto> Members { get; set; } = new();
+    public List<GroupTestDto> Tests { get; set; } = new();
+    public List<GroupDeckDto> Decks { get; set; } = new();
+}
+
+public class GroupMemberDto
+{
+    public Guid UserId { get; set; }
+    public string Name { get; set; } = "";
+    public string? AvatarUrl { get; set; }
+    public bool IsOwner { get; set; }
+    public bool CanShare { get; set; }
+}
+
+public class GroupTestDto
+{
+    public TestSummaryDto Test { get; set; } = new();
+    public string AddedByName { get; set; } = "";
+    public DateTimeOffset AddedAt { get; set; }
+    /// <summary>До якого моменту тест доступний групі; null — доки існує група.</summary>
+    public DateTimeOffset? ExpiresAt { get; set; }
+    /// <summary>Прибрати тест може автор групи або той, хто його додав.</summary>
+    public bool CanRemove { get; set; }
+}
+
+/// <summary>Набір флешкарток, наданий групі.</summary>
+public class GroupDeckDto
+{
+    public DeckSummaryDto Deck { get; set; } = new();
+    public string AddedByName { get; set; } = "";
+    public DateTimeOffset AddedAt { get; set; }
+    /// <summary>Прибрати набір може автор групи або той, хто його додав.</summary>
+    public bool CanRemove { get; set; }
+}
+
+/// <summary>Історія проходжень тестів, які будь-коли надавали групі (зокрема тимчасово чи вже прибрані).</summary>
+public class GroupHistoryDto
+{
+    public List<GroupHistoryTestDto> Tests { get; set; } = new();
+}
+
+public class GroupHistoryTestDto
+{
+    public Guid TestId { get; set; }
+    public string Title { get; set; } = "";
+    public string AddedByName { get; set; } = "";
+    public DateTimeOffset AddedAt { get; set; }
+    /// <summary>Коли доступ групи закінчився або закінчиться; null — доки існує група.</summary>
+    public DateTimeOffset? ExpiresAt { get; set; }
+    /// <summary>Тест і зараз доступний групі.</summary>
+    public bool IsActive { get; set; }
+    /// <summary>Поточний користувач бачить спроби всіх учасників (автор групи або той, хто надав тест), інакше — лише свої.</summary>
+    public bool SeesAll { get; set; }
+    public int AttemptCount { get; set; }
+    public int ParticipantCount { get; set; }
+    public int AveragePercent { get; set; }
+    public int BestPercent { get; set; }
+    /// <summary>Середній час проходження в секундах (null, якщо немає спроб із відомою тривалістю).</summary>
+    public int? AverageSeconds { get; set; }
+    public List<AnalyticsAttemptDto> Attempts { get; set; } = new();
+}
+
+/// <param name="Password">Пароль приватної групи; порожній — група відкрита.</param>
+public record CreateGroupRequest(string Name, string? Password = null);
+/// <param name="Password">Пароль, якщо група приватна.</param>
+public record JoinGroupRequest(string? Password = null);
+/// <param name="Password">Новий пароль; порожній — зробити групу відкритою.</param>
+public record SetGroupPasswordRequest(string? Password);
+/// <param name="ExpiresAt">До якого моменту тест доступний групі; null — доки існує група.</param>
+public record AddGroupTestRequest(Guid TestId, DateTimeOffset? ExpiresAt = null);
+public record AddGroupDeckRequest(Guid DeckId);
+public record SetCanShareRequest(bool CanShare);

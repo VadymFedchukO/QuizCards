@@ -1,6 +1,21 @@
-@* Картка набору флеш-карток у списках. *@
+@* Картка набору флеш-карток у списках. Сердечко додає набір у вподобані. *@
+@inject ApiClient Api
+
 <a class="item-card" href="/decks/@Deck.Id">
-    <span class="badge">Картки</span>
+    @if (!string.IsNullOrEmpty(Deck.CoverUrl))
+    {
+        <img class="cover deck-cover" src="@Deck.CoverUrl" alt="" />
+    }
+    <div class="item-card-top">
+        <span class="badge">Картки</span>
+        <button type="button" class="like-btn @(Deck.IsSaved ? "liked" : "")" disabled="@busy"
+                title="@(Deck.IsSaved ? "Прибрати з вподобаних" : "Додати у вподобані")"
+                aria-label="@(Deck.IsSaved ? "Прибрати з вподобаних" : "Додати у вподобані")"
+                aria-pressed="@(Deck.IsSaved ? "true" : "false")"
+                @onclick="ToggleLike" @onclick:preventDefault @onclick:stopPropagation>
+            <Icon Name="heart" />
+        </button>
+    </div>
     <h3>@Deck.Title</h3>
     @if (ShowTopic && !string.IsNullOrEmpty(Deck.Topic))
     {
@@ -8,7 +23,7 @@
     }
     @if (!string.IsNullOrEmpty(Deck.Description))
     {
-        <span class="muted">@Deck.Description</span>
+        <span class="muted deck-desc">@Deck.Description</span>
     }
     <span class="muted">@Deck.CardCount карт. · @Deck.AuthorName</span>
     @if (ChildContent is not null)
@@ -21,6 +36,29 @@
     [Parameter, EditorRequired] public DeckSummaryDto Deck { get; set; } = default!;
     /// <summary>false — коли тему вже підписано під карткою (ряд на головній).</summary>
     [Parameter] public bool ShowTopic { get; set; } = true;
+    /// <summary>Викликається після того, як набір додали у вподобані або прибрали звідти.</summary>
+    [Parameter] public EventCallback<DeckSummaryDto> LikeChanged { get; set; }
     /// <summary>Додатковий вміст унизу картки (напр. категорія на головній).</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    bool busy;
+
+    async Task ToggleLike()
+    {
+        if (busy) return;
+        busy = true;
+        bool wasSaved = Deck.IsSaved;
+        Deck.IsSaved = !wasSaved; // одразу показуємо результат, при помилці повертаємо назад
+        try
+        {
+            if (wasSaved) await Api.DeleteAsync($"api/decks/{Deck.Id}/save");
+            else await Api.PostAsync($"api/decks/{Deck.Id}/save");
+            await LikeChanged.InvokeAsync(Deck);
+        }
+        catch (ApiException)
+        {
+            Deck.IsSaved = wasSaved;
+        }
+        finally { busy = false; }
+    }
 }

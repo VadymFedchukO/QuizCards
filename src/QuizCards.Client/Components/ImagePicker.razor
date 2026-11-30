@@ -7,7 +7,10 @@
     <div class="cover-picker">
         @if (!string.IsNullOrEmpty(Url))
         {
-            <img class="test-hero-cover" src="@Url" alt="" />
+            <div class="cover-picker-frame">
+                <img class="@CoverClass" src="@Url" alt="" />
+                @ChildContent
+            </div>
             <div class="row cover-picker-actions">
                 <label class="btn small">Змінити<InputFile class="visually-hidden" accept="image/png,image/jpeg,image/webp,image/gif" OnChange="Upload" disabled="@uploading" /></label>
                 <button type="button" class="btn small" @onclick="Remove">Прибрати</button>
@@ -15,11 +18,11 @@
         }
         else
         {
-            <label class="test-hero-cover cover-picker-empty">
+            <label class="@CoverClass cover-picker-empty">
                 <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21" />
                 </svg>
-                <span>@(uploading ? "Завантаження…" : "Додати обкладинку")</span>
+                <span>@(uploading ? "Завантаження…" : EmptyText)</span>
                 <InputFile class="visually-hidden" accept="image/png,image/jpeg,image/webp,image/gif" OnChange="Upload" disabled="@uploading" />
             </label>
         }
@@ -47,6 +50,12 @@ else
     [Parameter] public string? Url { get; set; }
     /// <summary>Показати як великий блок обкладинки (3:2) замість маленької мініатюри.</summary>
     [Parameter] public bool Cover { get; set; }
+    /// <summary>CSS-клас блоку обкладинки: задає її пропорції (типово 3:2, як у тесту).</summary>
+    [Parameter] public string CoverClass { get; set; } = "test-hero-cover";
+    /// <summary>Підпис порожнього блоку обкладинки.</summary>
+    [Parameter] public string EmptyText { get; set; } = "Додати обкладинку";
+    /// <summary>Вміст поверх вибраного фото (напр. назва набору на заставці).</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter] public EventCallback<string?> UrlChanged { get; set; }
 
     bool uploading;

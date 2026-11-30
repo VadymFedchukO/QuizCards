@@ -1,0 +1,588 @@
+@page "/groups/{Id:guid}"
+@inject ApiClient Api
+@inject NavigationManager Nav
+@inject ConfirmService Confirm
+@inject IJSRuntime JS
+
+<PageTitle>@(group?.Name ?? "Група") — QuizCards</PageTitle>
+
+<a class="back-link" href="/groups">← Усі групи</a>
+
+<ErrorAlert Message="@error" />
+
+@if (group is null)
+{
+    if (error is null) { <Loading /> }
+}
+else
+{
+    <div class="box group-hero">
+        <div class="group-hero-main">
+            <div class="group-hero-title">
+                <h1>Назва групи: «@group.Name»</h1>
+                @if (group.IsOwner) { <span class="group-tag accent">Ви автор</span> }
+                @if (group.IsPrivate)
+                {
+                    <span class="group-tag warn" title="Приєднатися можна лише з паролем">
+                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+                        Приватна
+                    </span>
+                }
+            </div>
+            <div class="group-hero-meta">
+                <span title="Автор групи">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1" /></svg>
+                    @group.OwnerName
+                </span>
+                <span>
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4" /><path d="M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1" /><path d="M16 4a4 4 0 0 1 0 8M22 21v-1a6 6 0 0 0-4-5.6" /></svg>
+                    @Plural.Members(group.Members.Count)
+                </span>
+                <span>
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h6" /></svg>
+                    @Plural.Tests(group.Tests.Count)
+                </span>
+                <span>
+                    <Icon Name="cards" />
+                    @Plural.Decks(group.Decks.Count)
+                </span>
+            </div>
+
+            @if (group.IsOwner && group.IsPrivate && !passwordEditing)
+            {
+                <div class="group-hero-password">
+                    <span class="muted">Пароль:</span>
+                    @if (group.Password is string pwd)
+                    {
+                        <span class="groups-code">@(showPassword ? pwd : "•••••")</span>
+                        <button type="button" class="icon-btn" @onclick="() => showPassword = !showPassword"
+                                title="@(showPassword ? "Сховати пароль" : "Показати пароль")" aria-label="@(showPassword ? "Сховати пароль" : "Показати пароль")">
+                            @if (showPassword)
+                            {
+                                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" /><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" /><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
+                            }
+                            else
+                            {
+                                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
+                            }
+                        </button>
+                    }
+                    else
+                    {
+                        <span class="muted">задайте пароль знову, щоб бачити його тут</span>
+                    }
+                </div>
+            }
+
+            @if (passwordEditing)
+            {
+                <form class="group-password-form" @onsubmit="SavePassword">
+                    <input type="password" maxlength="60" placeholder="Новий пароль, щонайменше 4 символи"
+                           autocomplete="new-password" aria-label="Новий пароль групи" @bind="newPassword" @bind:event="oninput" />
+                    <button type="submit" class="btn primary" disabled="@busy">Зберегти</button>
+                    <button type="button" class="btn" disabled="@busy" @onclick="() => passwordEditing = false">Скасувати</button>
+                </form>
+                @if (passwordError != null) { <span class="field-error">@passwordError</span> }
+            }
+
+            <div class="group-hero-actions">
+                @if (group.IsOwner)
+                {
+                    @if (!passwordEditing)
+                    {
+                        <button type="button" class="btn" disabled="@busy" @onclick="StartPasswordEdit">
+                            @(group.IsPrivate ? "Змінити пароль" : "Зробити приватною")
+                        </button>
+                        @if (group.IsPrivate)
+                        {
+                            <button type="button" class="btn" disabled="@busy" @onclick="MakePublic">Зробити відкритою</button>
+                        }
+                    }
+                    <button type="button" class="btn danger" disabled="@busy" @onclick="DeleteGroup">
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /></svg>
+                        Видалити
+                    </button>
+                }
+                else
+                {
+                    <button type="button" class="btn" disabled="@busy" @onclick="LeaveGroup">Вийти з групи</button>
+                }
+            </div>
+        </div>
+
+        <div class="group-ticket">
+            <span class="muted">Код приєднання</span>
+            <span class="group-ticket-code">@group.Code</span>
+            <button type="button" class="group-ticket-copy @(codeCopied ? "ok" : "")" @onclick="CopyCode">
+                @if (codeCopied)
+                {
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
+                    <span>Скопійовано</span>
+                }
+                else
+                {
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>
+                    <span>Копіювати</span>
+                }
+            </button>
+        </div>
+    </div>
+
+    <div class="row between group-section-head">
+        <h2>Тести групи</h2>
+        @if (group.CanShare)
+        {
+            <button type="button" class="btn primary" @onclick="TogglePicker">@(pickerOpen ? "Закрити" : "+ Додати тест")</button>
+        }
+    </div>
+
+    @if (pickerOpen)
+    {
+        <div class="box group-picker">
+            @if (myTests is null)
+            {
+                <Loading />
+            }
+            else
+            {
+                var available = myTests.Where(t => !group.Tests.Any(g => g.Test.Id == t.Id)).ToList();
+                @if (myTests.Count == 0)
+                {
+                    <p class="muted">У вас ще немає тестів. <a href="/tests/new">Створити тест</a></p>
+                }
+                else if (available.Count == 0)
+                {
+                    <p class="muted">Усі ваші тести вже надано цій групі.</p>
+                }
+                else
+                {
+                    <p class="muted group-picker-hint">Учасники групи зможуть відкрити й пройти тест, навіть якщо він закритий або з паролем.</p>
+                    <div class="group-term">
+                        <span class="group-term-title">Надати тест:</span>
+                        <label class="check">
+                            <input type="radio" name="group-term" checked="@(!temporary)" @onchange="() => temporary = false" />
+                            Доки існує група
+                        </label>
+                        <label class="check">
+                            <input type="radio" name="group-term" checked="@temporary" @onchange="() => temporary = true" />
+                            Тимчасово
+                        </label>
+                        @if (temporary)
+                        {
+                            <span class="group-term-until">
+                                <span class="muted">до</span>
+                                <input type="datetime-local" @bind="until" min="@DateTime.Now.ToString("yyyy-MM-ddTHH:mm")" />
+                            </span>
+                        }
+                    </div>
+                    <ul class="groups-list">
+                        @foreach (var t in available)
+                        {
+                            <li @key="t.Id">
+                                <span class="groups-info">
+                                    <b>@t.Title</b>
+                                    <span class="muted">@t.QuestionCount запит. · @Names.Of(t.Visibility)</span>
+                                </span>
+                                <button type="button" class="btn primary" disabled="@busy" @onclick="() => AddTest(t)">Додати</button>
+                            </li>
+                        }
+                    </ul>
+                }
+            }
+        </div>
+    }
+
+    @if (group.Tests.Count == 0)
+    {
+        <div class="box group-empty">
+            <span class="group-empty-icon"><Icon Name="notepad" /></span>
+            <span class="groups-info">
+                <b>Тестів поки немає</b>
+                <span class="muted">
+                    @(group.CanShare ? "Додайте свій тест, щоб учасники групи могли його пройти." : "Автор групи ще не надав жодного тесту.")
+                </span>
+            </span>
+        </div>
+    }
+    else
+    {
+        <div class="grid">
+            @foreach (var gt in group.Tests)
+            {
+                <TestCard @key="gt.Test.Id" Test="gt.Test" ShowTitleLabel="true">
+                    <span class="muted group-added">
+                        Надав: @gt.AddedByName
+                        @if (gt.ExpiresAt is DateTimeOffset exp)
+                        {
+                            <br /><span title="Після цього тест зникне з групи">Доступний до @exp.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</span>
+                        }
+                    </span>
+                    @if (gt.CanRemove)
+                    {
+                        <button type="button" class="trash-btn" disabled="@busy"
+                                title="Прибрати з групи" aria-label="Прибрати з групи"
+                                @onclick="() => RemoveTest(gt)" @onclick:preventDefault @onclick:stopPropagation>
+                            <Icon Name="trash" />
+                        </button>
+                    }
+                </TestCard>
+            }
+        </div>
+    }
+
+    <div class="row between group-section-head">
+        <h2>Флешкартки групи</h2>
+        @if (group.CanShare)
+        {
+            <button type="button" class="btn primary" @onclick="ToggleDeckPicker">@(deckPickerOpen ? "Закрити" : "+ Додати набір")</button>
+        }
+    </div>
+
+    @if (deckPickerOpen)
+    {
+        <div class="box group-picker">
+            @if (myDecks is null)
+            {
+                <Loading />
+            }
+            else
+            {
+                var availableDecks = myDecks.Where(d => !group.Decks.Any(g => g.Deck.Id == d.Id)).ToList();
+                @if (myDecks.Count == 0)
+                {
+                    <p class="muted">У вас ще немає наборів карток. <a href="/decks/new">Створити набір</a></p>
+                }
+                else if (availableDecks.Count == 0)
+                {
+                    <p class="muted">Усі ваші набори вже надано цій групі.</p>
+                }
+                else
+                {
+                    <p class="muted group-picker-hint">Учасники групи зможуть відкрити й вивчати набір, навіть якщо він приватний.</p>
+                    <ul class="groups-list">
+                        @foreach (var d in availableDecks)
+                        {
+                            <li @key="d.Id">
+                                <span class="groups-info">
+                                    <b>@d.Title</b>
+                                    <span class="muted">@d.CardCount карт. · @Names.Of(d.Visibility)</span>
+                                </span>
+                                <button type="button" class="btn primary" disabled="@busy" @onclick="() => AddDeck(d)">Додати</button>
+                            </li>
+                        }
+                    </ul>
+                }
+            }
+        </div>
+    }
+
+    @if (group.Decks.Count == 0)
+    {
+        <div class="box group-empty">
+            <span class="group-empty-icon"><Icon Name="cards" /></span>
+            <span class="groups-info">
+                <b>Наборів карток поки немає</b>
+                <span class="muted">
+                    @(group.CanShare ? "Додайте свій набір флешкарток, щоб учасники групи могли його вивчати." : "Автор групи ще не надав жодного набору карток.")
+                </span>
+            </span>
+        </div>
+    }
+    else
+    {
+        <div class="grid">
+            @foreach (var gd in group.Decks)
+            {
+                <DeckCard @key="gd.Deck.Id" Deck="gd.Deck">
+                    <span class="muted group-added">Надав: @gd.AddedByName</span>
+                    @if (gd.CanRemove)
+                    {
+                        <button type="button" class="trash-btn" disabled="@busy"
+                                title="Прибрати з групи" aria-label="Прибрати з групи"
+                                @onclick="() => RemoveDeck(gd)" @onclick:preventDefault @onclick:stopPropagation>
+                            <Icon Name="trash" />
+                        </button>
+                    }
+                </DeckCard>
+            }
+        </div>
+    }
+
+    <h2>Історія проходжень</h2>
+    @if (history is null)
+    {
+        <Loading />
+    }
+    else if (history.Tests.Count == 0)
+    {
+        <div class="box group-empty">
+            <span class="group-empty-icon"><Icon Name="clock" /></span>
+            <span class="groups-info">
+                <b>Ще ніхто не проходив тести</b>
+                <span class="muted">Тут з'явиться статистика проходжень тестів, наданих групі, — навіть після того, як тимчасовий доступ закінчиться.</span>
+            </span>
+        </div>
+    }
+    else
+    {
+        <ul class="group-history">
+            @foreach (var h in history.Tests)
+            {
+                bool open = openHistory.Contains(h.TestId);
+                <li @key="h.TestId" class="box">
+                    <button type="button" class="group-history-head" aria-expanded="@open" @onclick="() => ToggleHistory(h.TestId)">
+                        <span class="groups-info">
+                            <b>@h.Title</b>
+                            <span class="muted">
+                                Надав: @h.AddedByName · з @h.AddedAt.ToLocalTime().ToString("dd.MM.yyyy")
+                                @if (h.ExpiresAt is DateTimeOffset exp)
+                                {
+                                    <text> до @exp.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</text>
+                                }
+                            </span>
+                        </span>
+                        <span class="group-history-badge @(h.IsActive ? "active" : "")">@(h.IsActive ? "Доступний" : "Доступ закінчився")</span>
+                        <span class="group-history-sum muted">@Plural.Attempts(h.AttemptCount)@(h.AttemptCount > 0 ? $" · сер. {h.AveragePercent} %" : "")</span>
+                        <span class="group-history-arrow">@(open ? "▴" : "▾")</span>
+                    </button>
+                    @if (open)
+                    {
+                        <div class="group-history-body">
+                            @if (!h.SeesAll)
+                            {
+                                <p class="muted group-picker-hint">Ви бачите лише власні спроби. Усі результати бачать автор групи і той, хто надав тест.</p>
+                            }
+                            @if (h.AttemptCount == 0)
+                            {
+                                <p class="muted">Поки що немає завершених спроб.</p>
+                            }
+                            else
+                            {
+                                <div class="stats">
+                                    <div class="stat"><b>@h.AttemptCount</b><span class="muted">завершених спроб</span></div>
+                                    <div class="stat"><b>@h.ParticipantCount</b><span class="muted">учасників пройшли</span></div>
+                                    <div class="stat"><b>@h.AveragePercent %</b><span class="muted">середній результат</span></div>
+                                    <div class="stat"><b>@h.BestPercent %</b><span class="muted">найкращий результат</span></div>
+                                    <div class="stat"><b>@(h.AverageSeconds is int avg ? DurationPicker.Format(avg) : "—")</b><span class="muted">середній час проходження</span></div>
+                                </div>
+                                <table>
+                                    <tr><th>Учасник</th><th>Бали</th><th>%</th><th>Час</th><th>Дата</th></tr>
+                                    @foreach (var a in h.Attempts)
+                                    {
+                                        <tr>
+                                            <td>@a.UserName</td>
+                                            <td>@a.Score.ToString("0.##") / @a.MaxScore.ToString("0.##")</td>
+                                            <td>@a.Percent %</td>
+                                            <td>@(a.DurationSeconds is int s ? DurationPicker.Format(s) : "—")</td>
+                                            <td class="muted">@a.FinishedAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                                        </tr>
+                                    }
+                                </table>
+                            }
+                        </div>
+                    }
+                </li>
+            }
+        </ul>
+    }
+
+    <h2>Учасники (@group.Members.Count)</h2>
+    @if (group.IsOwner)
+    {
+        <p class="muted group-picker-hint">Позначте учасників, яким дозволено додавати свої тести в групу.</p>
+    }
+    <ul class="groups-list group-members">
+        @foreach (var m in group.Members)
+        {
+            <li @key="m.UserId">
+                <span class="user-avatar">
+                    @if (!string.IsNullOrEmpty(m.AvatarUrl)) { <img src="@m.AvatarUrl" alt="" /> }
+                    else { <Icon Name="user" /> }
+                </span>
+                <span class="groups-info">
+                    <b>@m.Name</b>
+                    <span class="muted">@(m.IsOwner ? "Автор групи" : m.CanShare ? "Може додавати тести" : "Учасник")</span>
+                </span>
+                @if (group.IsOwner && !m.IsOwner)
+                {
+                    <label class="group-share-toggle">
+                        <input type="checkbox" checked="@m.CanShare" disabled="@busy"
+                               @onchange="e => SetCanShare(m, e.Value is true)" />
+                        Може додавати тести
+                    </label>
+                }
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    GroupDetailsDto? group;
+    GroupHistoryDto? history;
+    readonly HashSet<Guid> openHistory = new();
+    List<TestSummaryDto>? myTests;
+    List<DeckSummaryDto>? myDecks;
+    string? error;
+    bool busy, pickerOpen, deckPickerOpen;
+
+    // Код приєднання і пароль приватної групи.
+    bool codeCopied, showPassword, passwordEditing;
+    string? newPassword, passwordError;
+
+    // Термін надання тесту: доки існує група або тимчасово до вказаного моменту.
+    bool temporary;
+    DateTime until = DateTime.Today.AddDays(8).AddMinutes(-1);   // за замовчуванням — тиждень, до кінця дня
+
+    protected override async Task OnParametersSetAsync()
+    {
+        group = null;
+        history = null;
+        openHistory.Clear();
+        error = null;
+        pickerOpen = false;
+        deckPickerOpen = false;
+        await Reload();
+    }
+
+    async Task Reload()
+    {
+        try
+        {
+            group = await Api.GetAsync<GroupDetailsDto>($"api/groups/{Id}");
+            history = await Api.GetAsync<GroupHistoryDto>($"api/groups/{Id}/history");
+        }
+        catch (ApiException ex) { error = ex.Message; }
+    }
+
+    void ToggleHistory(Guid testId)
+    {
+        if (!openHistory.Remove(testId)) openHistory.Add(testId);
+    }
+
+    async Task TogglePicker()
+    {
+        pickerOpen = !pickerOpen;
+        if (!pickerOpen || myTests != null) return;
+        try { myTests = (await Api.GetAsync<LibraryDto>("api/library")).MyTests; }
+        catch (ApiException ex) { error = ex.Message; pickerOpen = false; }
+    }
+
+    async Task ToggleDeckPicker()
+    {
+        deckPickerOpen = !deckPickerOpen;
+        if (!deckPickerOpen || myDecks != null) return;
+        try { myDecks = (await Api.GetAsync<LibraryDto>("api/library")).MyDecks; }
+        catch (ApiException ex) { error = ex.Message; deckPickerOpen = false; }
+    }
+
+    Task AddDeck(DeckSummaryDto d) => Run(async () =>
+    {
+        await Api.PostAsync($"api/groups/{Id}/decks", new AddGroupDeckRequest(d.Id));
+        await Reload();
+    });
+
+    Task RemoveDeck(GroupDeckDto gd) => Run(async () =>
+    {
+        if (!await Confirm.ConfirmAsync($"Прибрати набір «{gd.Deck.Title}» з групи? Учасники більше не зможуть відкрити його через групу.", "Прибрати набір", "Прибрати")) return;
+        await Api.DeleteAsync($"api/groups/{Id}/decks/{gd.Deck.Id}");
+        await Reload();
+    });
+
+    async Task Run(Func<Task> action)
+    {
+        error = null;
+        busy = true;
+        try { await action(); }
+        catch (ApiException ex) { error = ex.Message; }
+        finally { busy = false; }
+    }
+
+    Task AddTest(TestSummaryDto t) => Run(async () =>
+    {
+        DateTimeOffset? expires = null;
+        if (temporary)
+        {
+            expires = new DateTimeOffset(DateTime.SpecifyKind(until, DateTimeKind.Local));
+            if (expires <= DateTimeOffset.Now)
+            {
+                error = "Оберіть момент у майбутньому, до якого тест буде доступний групі.";
+                return;
+            }
+        }
+        await Api.PostAsync($"api/groups/{Id}/tests", new AddGroupTestRequest(t.Id, expires));
+        await Reload();
+    });
+
+    Task RemoveTest(GroupTestDto gt) => Run(async () =>
+    {
+        if (!await Confirm.ConfirmAsync($"Прибрати тест «{gt.Test.Title}» з групи? Учасники більше не зможуть пройти його через групу, але історія проходжень залишиться.", "Прибрати тест", "Прибрати")) return;
+        await Api.DeleteAsync($"api/groups/{Id}/tests/{gt.Test.Id}");
+        await Reload();
+    });
+
+    Task SetCanShare(GroupMemberDto m, bool value) => Run(async () =>
+    {
+        await Api.PutAsync($"api/groups/{Id}/members/{m.UserId}/share", new SetCanShareRequest(value));
+        m.CanShare = value;
+    });
+
+    Task LeaveGroup() => Run(async () =>
+    {
+        if (!await Confirm.ConfirmAsync("Вийти з групи? Тести й набори карток, які ви надали, зникнуть з неї (історія їх проходжень залишиться).", "Вийти з групи", "Вийти")) return;
+        await Api.PostAsync($"api/groups/{Id}/leave");
+        Nav.NavigateTo("/groups");
+    });
+
+    async Task CopyCode()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", group!.Code);
+            codeCopied = true;
+            StateHasChanged();
+            await Task.Delay(1500);
+            codeCopied = false;
+        }
+        catch (JSException) { error = "Не вдалося скопіювати код."; }
+    }
+
+    void StartPasswordEdit()
+    {
+        passwordEditing = true;
+        newPassword = null;
+        passwordError = null;
+    }
+
+    async Task SavePassword()
+    {
+        passwordError = null;
+        var password = (newPassword ?? "").Trim();
+        if (password.Length < 4) { passwordError = "Пароль має містити щонайменше 4 символи."; return; }
+        busy = true;
+        try
+        {
+            await Api.PutAsync($"api/groups/{Id}/password", new SetGroupPasswordRequest(password));
+            passwordEditing = false;
+            showPassword = false;
+            await Reload();
+        }
+        catch (ApiException ex) { passwordError = ex.Message; }
+        finally { busy = false; }
+    }
+
+    Task MakePublic() => Run(async () =>
+    {
+        if (!await Confirm.ConfirmAsync("Зробити групу відкритою? Її можна буде знайти за назвою і приєднатися без пароля.", "Зробити відкритою", "Зробити відкритою")) return;
+        await Api.PutAsync($"api/groups/{Id}/password", new SetGroupPasswordRequest(null));
+        await Reload();
+    });
+
+    Task DeleteGroup() => Run(async () =>
+    {
+        if (!await Confirm.ConfirmAsync("Видалити групу? Учасники втратять доступ до її тестів. Самі тести залишаться.", "Видалити групу", "Видалити", danger: true)) return;
+        await Api.DeleteAsync($"api/groups/{Id}");
+        Nav.NavigateTo("/groups");
+    });
+}

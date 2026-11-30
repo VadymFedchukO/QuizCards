@@ -71,11 +71,12 @@ public class AttemptsController(AppDbContext db, AttemptService attempts) : ApiC
         return attempts.ToResult(a, t, t.AuthorId == UserId);
     }
 
-    /// <summary>Історія власних спроб.</summary>
+    /// <summary>Історія власних спроб. archived=true — лише архів, інакше — лише видимі.</summary>
     [HttpGet("mine")]
-    public async Task<List<AttemptHistoryDto>> Mine() =>
-        await db.Attempts.Where(a => a.UserId == UserId && a.Status != AttemptStatus.InProgress)
-            .OrderByDescending(a => a.FinishedAt)
+    public async Task<List<AttemptHistoryDto>> Mine([FromQuery] bool archived = false) =>
+        await db.Attempts.Where(a => a.UserId == UserId && a.Status != AttemptStatus.InProgress
+                                     && (archived ? a.ArchivedAt != null : a.ArchivedAt == null))
+            .OrderByDescending(a => archived ? a.ArchivedAt : a.FinishedAt)
             .Select(a => new AttemptHistoryDto
             {
                 AttemptId = a.Id,
@@ -84,8 +85,35 @@ public class AttemptsController(AppDbContext db, AttemptService attempts) : ApiC
                 Score = a.Score,
                 MaxScore = a.MaxScore,
                 Percent = a.MaxScore == 0 ? 0 : (int)Math.Round(a.Score / a.MaxScore * 100),
-                FinishedAt = a.FinishedAt
+                FinishedAt = a.FinishedAt,
+                ArchivedAt = a.ArchivedAt
             })
-            .Take(50)
+            .Take(500)
             .ToListAsync();
+
+    /// <summary>Перенести спробу в архів. Дані не видаляються — їх можна відновити.</summary>
+    [HttpPost("{id:guid}/archive")]
+    public Task<IActionResult> Archive(Guid id) => SetArchived(a => a.Id == id, true);
+
+    /// <summary>Повернути спробу з архіву в історію.</summary>
+    [HttpPost("{id:guid}/restore")]
+    public Task<IActionResult> Restore(Guid id) => SetArchived(a => a.Id == id, false);
+
+    /// <summary>Перенести в архів усі спроби одного тесту.</summary>
+    [HttpPost("by-test/{testId:guid}/archive")]
+    public Task<IActionResult> ArchiveTest(Guid testId) => SetArchived(a => a.TestId == testId, true);
+
+    /// <summary>Повернути з архіву всі спроби одного тесту.</summary>
+    [HttpPost("by-test/{testId:guid}/restore")]
+    public Task<IActionResult> RestoreTest(Guid testId) => SetArchived(a => a.TestId == testId, false);
+
+    async Task<IActionResult> SetArchived(System.Linq.Expressions.Expression<Func<Attempt, bool>> filter, bool archive)
+    {
+        DateTimeOffset? at = archive ? DateTimeOffset.UtcNow : null;
+        var n = await db.Attempts.Where(filter)
+            .Where(a => a.UserId == UserId && a.Status != AttemptStatus.InProgress
+                        && (archive ? a.ArchivedAt == null : a.ArchivedAt != null))
+            .ExecuteUpdateAsync(u => u.SetProperty(a => a.ArchivedAt, at));
+        return n == 0 ? NotFoundError("Спробу не знайдено") : NoContent();
+    }
 }

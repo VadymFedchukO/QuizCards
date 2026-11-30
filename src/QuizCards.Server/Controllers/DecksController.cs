@@ -18,7 +18,7 @@ public class DecksController(AppDbContext db) : ApiControllerBase
     {
         var d = await db.Decks.Include(x => x.Author).Include(x => x.Cards).FirstOrDefaultAsync(x => x.Id == id);
         if (d is null) return NotFoundError("Набір не знайдено");
-        if (!Queries.CanView(d.AuthorId, d.Visibility, UserId)) return Forbidden();
+        if (!await CanViewAsync(d)) return Forbidden();
 
         var cardIds = d.Cards.Select(c => c.Id).ToList();
         var progress = await db.CardProgress.Where(p => p.UserId == UserId && cardIds.Contains(p.CardId)).ToListAsync();
@@ -30,6 +30,7 @@ public class DecksController(AppDbContext db) : ApiControllerBase
             Title = d.Title,
             Description = d.Description,
             Topic = d.Topic,
+            CoverUrl = d.CoverUrl,
             AuthorName = d.Author.DisplayName,
             CardCount = d.Cards.Count,
             Visibility = d.Visibility,
@@ -57,6 +58,7 @@ public class DecksController(AppDbContext db) : ApiControllerBase
             Title = d.Title,
             Description = d.Description,
             Topic = d.Topic,
+            CoverUrl = d.CoverUrl,
             Visibility = d.Visibility,
             Cards = d.Cards.OrderBy(c => c.Position).Select(c => new CardEditDto { Id = c.Id, Front = c.Front, Back = c.Back, ImageUrl = c.ImageUrl }).ToList()
         };
@@ -100,7 +102,7 @@ public class DecksController(AppDbContext db) : ApiControllerBase
     public async Task<IActionResult> Save(Guid id)
     {
         var d = await db.Decks.FindAsync(id);
-        if (d is null || !Queries.CanView(d.AuthorId, d.Visibility, UserId)) return NotFoundError("Набір не знайдено");
+        if (d is null || !await CanViewAsync(d)) return NotFoundError("Набір не знайдено");
         if (!await db.SavedItems.AnyAsync(s => s.UserId == UserId && s.DeckId == id))
         {
             db.SavedItems.Add(new SavedItem { UserId = UserId, DeckId = id });
@@ -122,7 +124,7 @@ public class DecksController(AppDbContext db) : ApiControllerBase
     {
         var d = await db.Decks.Include(x => x.Cards).FirstOrDefaultAsync(x => x.Id == id);
         if (d is null) return NotFoundError("Набір не знайдено");
-        if (!Queries.CanView(d.AuthorId, d.Visibility, UserId)) return Forbidden();
+        if (!await CanViewAsync(d)) return Forbidden();
 
         var cardIds = d.Cards.Select(c => c.Id).ToList();
         var progress = await db.CardProgress.Where(p => p.UserId == UserId && cardIds.Contains(p.CardId))
@@ -152,7 +154,7 @@ public class DecksController(AppDbContext db) : ApiControllerBase
         var card = await db.Cards.FindAsync(id);
         if (card is null) return NotFoundError("Картку не знайдено");
         var deck = await db.Decks.FindAsync(card.DeckId);
-        if (deck is null || !Queries.CanView(deck.AuthorId, deck.Visibility, UserId)) return Forbidden();
+        if (deck is null || !await CanViewAsync(deck)) return Forbidden();
 
         var p = await db.CardProgress.FindAsync(UserId, id);
         if (p is null)
@@ -172,6 +174,12 @@ public class DecksController(AppDbContext db) : ApiControllerBase
 
         return new ReviewResultDto(p.IntervalDays, p.DueAt);
     }
+
+    /// <summary>Чи може користувач відкрити набір: за видимістю або тому, що набір надано його групі.</summary>
+    async Task<bool> CanViewAsync(Deck d) =>
+        Queries.CanView(d.AuthorId, d.Visibility, UserId)
+        || await db.GroupDecks.AnyAsync(gd => gd.DeckId == d.Id
+            && db.GroupMembers.Any(m => m.GroupId == gd.GroupId && m.UserId == UserId));
 
     static StudyCardDto ToStudy(Card c, CardProgress? p) => new()
     {
@@ -202,6 +210,7 @@ public class DecksController(AppDbContext db) : ApiControllerBase
         d.Title = dto.Title.Trim();
         d.Description = string.IsNullOrWhiteSpace(dto.Description) ? null : dto.Description.Trim();
         d.Topic = string.IsNullOrWhiteSpace(dto.Topic) ? null : dto.Topic.Trim();
+        d.CoverUrl = string.IsNullOrWhiteSpace(dto.CoverUrl) ? null : dto.CoverUrl;
         d.Visibility = dto.Visibility;
 
         var keep = dto.Cards.Where(c => c.Id.HasValue).Select(c => c.Id!.Value).ToHashSet();

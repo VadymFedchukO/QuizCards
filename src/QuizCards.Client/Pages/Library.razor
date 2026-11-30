@@ -3,13 +3,7 @@
 
 <PageTitle>Бібліотека — QuizCards</PageTitle>
 
-<div class="row between">
-    <h1>Бібліотека</h1>
-    <div class="row">
-        <a class="btn primary" href="/tests/new">+ Тест</a>
-        <a class="btn" href="/decks/new">+ Набір карток</a>
-    </div>
-</div>
+<h1>Бібліотека</h1>
 
 <ErrorAlert Message="@error" />
 
@@ -25,15 +19,11 @@ else
 
     <h2>Мої набори карток (@lib.MyDecks.Count)</h2>
     @if (lib.MyDecks.Count == 0) { <p class="muted">Немає.</p> }
-    <div class="grid">@foreach (var d in lib.MyDecks) { <DeckCard Deck="d" /> }</div>
+    <div class="grid">@foreach (var d in lib.MyDecks) { <DeckCard @key="d.Id" Deck="d" /> }</div>
 
-    <h2>Вподобані тести (@lib.SavedTests.Count)</h2>
+    <h2>Вподобані (@lib.SavedTests.Count)</h2>
     @if (lib.SavedTests.Count == 0) { <p class="muted">Знайдіть тест у пошуку і натисніть сердечко на його картці.</p> }
     <div class="grid">@foreach (var t in lib.SavedTests) { <TestCard @key="t.Id" Test="t" LikeChanged="SyncLike" /> }</div>
-
-    <h2>Збережені набори (@lib.SavedDecks.Count)</h2>
-    @if (lib.SavedDecks.Count == 0) { <p class="muted">Немає.</p> }
-    <div class="grid">@foreach (var d in lib.SavedDecks) { <DeckCard Deck="d" /> }</div>
 }
 
 @code {

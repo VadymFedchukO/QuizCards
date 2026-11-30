@@ -2,6 +2,7 @@
 @inject ApiClient Api
 @inject AuthService Auth
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 
 <PageTitle>Профіль — QuizCards</PageTitle>
 
@@ -14,90 +15,395 @@
 }
 else
 {
-    <div class="box">
-        <div class="row" style="margin-bottom:14px">
+    <div class="box profile-head">
+        <label class="avatar-edit @(uploading ? "busy" : "")" title="Змінити фото">
             @if (!string.IsNullOrEmpty(profile.AvatarUrl))
             {
                 <img class="avatar" src="@profile.AvatarUrl" alt="" />
             }
             else
             {
-                <div class="avatar"></div>
+                <div class="avatar avatar-empty">@Initial()</div>
             }
-            <div>
-                <b>@profile.DisplayName</b><br />
-                <span class="muted">@profile.Email</span>
+            <span class="avatar-overlay" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" /><circle cx="12" cy="13" r="3" />
+                </svg>
+            </span>
+            <InputFile class="visually-hidden" accept="image/png,image/jpeg,image/webp,image/gif" OnChange="UploadAvatar" disabled="@(uploading || busy)" />
+        </label>
+
+        <div class="profile-id">
+            <div class="user-id-line">
+                <span class="muted">ID:</span>
+                <code class="user-id" title="@profile.PublicId">@profile.PublicId</code>
+                <button class="icon-btn @(idCopied ? "ok" : "")" title="@(idCopied ? "Скопійовано" : "Скопіювати ID")" @onclick="CopyId">
+                    @if (idCopied)
+                    {
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+                    }
+                    else
+                    {
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>
+                    }
+                </button>
             </div>
+            @if (editingName)
+            {
+                <div class="name-edit">
+                    <input type="text" @bind="nameDraft" @bind:event="oninput" @onkeydown="NameKey"
+                           maxlength="80" aria-label="Ім'я" autofocus />
+                    <button class="icon-btn ok" title="Зберегти" @onclick="SaveName" disabled="@busy">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+                    </button>
+                    <button class="icon-btn" title="Скасувати" @onclick="CancelName" disabled="@busy">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+                    </button>
+                </div>
+            }
+            else
+            {
+                <div class="name-line">
+                    <b>@profile.DisplayName</b>
+                    <button class="icon-btn" title="Змінити ім'я" @onclick="StartEditName">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
+                    </button>
+                </div>
+            }
+            <span class="muted">@profile.Email</span>
+            @if (uploading) { <span class="muted small-note">Завантаження фото…</span> }
+            @if (!string.IsNullOrEmpty(profile.AvatarUrl) && !uploading)
+            {
+                <button class="link-btn small-note" @onclick="RemoveAvatar" disabled="@busy">Прибрати фото</button>
+            }
         </div>
 
-        @if (saved) { <div class="alert ok">Збережено.</div> }
-
-        <div class="field">
-            <label for="name">Ім'я</label>
-            <input id="name" type="text" @bind="profile.DisplayName" />
-        </div>
-        <div class="field">
-            <label>Аватар</label>
-            <ImagePicker @bind-Url="profile.AvatarUrl" />
-        </div>
-        <div class="row">
-            <button class="btn primary" @onclick="Save" disabled="@busy">Зберегти</button>
-            <button class="btn danger" @onclick="Logout">Вийти з акаунта</button>
-        </div>
+        <button class="btn danger profile-logout" @onclick="Logout">Вийти з акаунта</button>
     </div>
 
-    <h2>Історія проходжень</h2>
-    @if (history is { Count: 0 })
+    <div class="section-head">
+        <h2>Аналітика</h2>
+        <button class="btn small" @onclick="ToggleStats">@(statsHidden ? "Показати" : "Приховати")</button>
+    </div>
+    @if (!statsHidden)
     {
-        <p class="muted">Ви ще не проходили тестів.</p>
+        @if (stats is null)
+        {
+            if (statsError is null) { <Loading /> } else { <ErrorAlert Message="@statsError" /> }
+        }
+        else
+        {
+            <div class="stat-tiles">
+                <div class="stat-tile">
+                    <span class="stat-label">Час за вивченням</span>
+                    <span class="stat-value">@Duration(stats.StudySeconds)</span>
+                    <span class="stat-sub">у тестах</span>
+                </div>
+                <div class="stat-tile">
+                    <span class="stat-label">Пройдено тестів</span>
+                    <span class="stat-value">@stats.TestsPassed</span>
+                    <span class="stat-sub">@stats.AttemptsCount @Plural(stats.AttemptsCount, "спроба", "спроби", "спроб")</span>
+                </div>
+                <div class="stat-tile">
+                    <span class="stat-label">Улюблена тема</span>
+                    @if (stats.FavoriteTopic is null)
+                    {
+                        <span class="stat-value muted">—</span>
+                        <span class="stat-sub">ще немає даних</span>
+                    }
+                    else
+                    {
+                        <span class="stat-value stat-text" title="@stats.FavoriteTopic">@stats.FavoriteTopic</span>
+                        <span class="stat-sub">@stats.FavoriteTopicAttempts @Plural(stats.FavoriteTopicAttempts, "спроба", "спроби", "спроб")</span>
+                    }
+                </div>
+                <div class="stat-tile">
+                    <span class="stat-label">Власні тести / флешкартки</span>
+                    <span class="stat-value">@stats.MyTests / @stats.MyDecks</span>
+                    <span class="stat-sub">тестів / наборів карток</span>
+                </div>
+            </div>
+        }
     }
-    else if (history != null)
+
+    <h2>Історія проходжень</h2>
+    <div class="segmented history-tabs">
+        <button class="@(showArchive ? "" : "on")" @onclick="() => SwitchTab(false)">Історія</button>
+        <button class="@(showArchive ? "on" : "")" @onclick="() => SwitchTab(true)">Архів</button>
+    </div>
+    <ErrorAlert Message="@historyError" />
+
+    @if (history is null)
+    {
+        if (historyError is null) { <Loading /> }
+    }
+    else if (history.Count == 0)
+    {
+        <p class="muted">@(showArchive ? "Архів порожній." : "Ви ще не проходили тестів.")</p>
+    }
+    else if (!showArchive)
     {
         <div class="box">
-            <table>
-                <tr><th>Тест</th><th>Бали</th><th>%</th><th>Дата</th></tr>
-                @foreach (var a in history)
+            <table class="history-table">
+                <tr><th>Тест</th><th>Найкращий</th><th>Останній</th><th>Спроб</th><th>Дата</th><th></th></tr>
+                @foreach (var g in Groups().Take(visible))
+                {
+                    var last = g[0];
+                    var best = g.MaxBy(x => x.Percent)!;
+                    var open = expanded.Contains(last.TestId);
+                    <tr class="group-row" @onclick="() => Toggle(last.TestId)">
+                        <td>
+                            <span class="caret @(open ? "open" : "")">▸</span>
+                            <a href="/results/@last.AttemptId" @onclick:stopPropagation="true">@last.TestTitle</a>
+                        </td>
+                        <td>@Score(best) <span class="muted">(@best.Percent %)</span></td>
+                        <td>@Score(last) <span class="muted">(@last.Percent %)</span></td>
+                        <td>@g.Count</td>
+                        <td class="muted">@Date(last.FinishedAt)</td>
+                        <td class="actions">
+                            <button class="btn small" title="Перенести всі спроби цього тесту в архів" disabled="@busy"
+                                    @onclick="() => ArchiveTest(last.TestId)"
+                                    @onclick:stopPropagation="true">В архів</button>
+                        </td>
+                    </tr>
+                    @if (open)
+                    {
+                        @foreach (var x in g)
+                        {
+                            <tr class="attempt-row">
+                                <td><a href="/results/@x.AttemptId">Спроба від @Date(x.FinishedAt)</a></td>
+                                <td colspan="2">@Score(x) <span class="muted">(@x.Percent %)</span></td>
+                                <td></td>
+                                <td class="muted">@Date(x.FinishedAt)</td>
+                                <td class="actions">
+                                    <button class="btn small" title="Перенести цю спробу в архів" disabled="@busy"
+                                            @onclick="() => Archive(x.AttemptId)">В архів</button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                }
+            </table>
+            @More(Groups().Count() - visible)
+        </div>
+    }
+    else
+    {
+        <p class="muted">Заархівовані спроби не показуються в історії, але нікуди не зникають — їх можна відновити.</p>
+        <div class="box">
+            <table class="history-table">
+                <tr><th>Тест</th><th>Бали</th><th>%</th><th>Пройдено</th><th>В архіві з</th><th></th></tr>
+                @foreach (var x in history.Take(visible))
                 {
                     <tr>
-                        <td><a href="/results/@a.AttemptId">@a.TestTitle</a></td>
-                        <td>@a.Score.ToString("0.##") / @a.MaxScore.ToString("0.##")</td>
-                        <td>@a.Percent %</td>
-                        <td class="muted">@a.FinishedAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                        <td><a href="/results/@x.AttemptId">@x.TestTitle</a></td>
+                        <td>@Score(x)</td>
+                        <td>@x.Percent %</td>
+                        <td class="muted">@Date(x.FinishedAt)</td>
+                        <td class="muted">@Date(x.ArchivedAt)</td>
+                        <td class="actions">
+                            <button class="btn small" disabled="@busy"
+                                    @onclick="() => Restore(x.AttemptId)">Відновити</button>
+                        </td>
                     </tr>
                 }
             </table>
+            @More(history.Count - visible)
         </div>
     }
 }
 
 @code {
+    const int PageSize = 10;
+    const string StatsHiddenKey = "qc.profile.statsHidden";
+
     ProfileDto? profile;
+    ProfileStatsDto? stats;
     List<AttemptHistoryDto>? history;
-    string? error;
-    bool busy, saved;
+    string? error, historyError, statsError;
+    bool busy, showArchive, uploading, editingName, statsHidden;
+    string nameDraft = "";
+    int visible = PageSize;
+    readonly HashSet<Guid> expanded = new();
 
     protected override async Task OnInitializedAsync()
     {
+        try { statsHidden = await JS.InvokeAsync<string?>("localStorage.getItem", StatsHiddenKey) == "1"; }
+        catch (JSException) { }
+
         try
         {
             profile = await Api.GetAsync<ProfileDto>("api/auth/me");
-            history = await Api.GetAsync<List<AttemptHistoryDto>>("api/attempts/mine");
         }
         catch (ApiException ex) { error = ex.Message; }
+        await Task.WhenAll(LoadHistory(), LoadStats());
     }
 
-    async Task Save()
+    // ---------- Аналітика ----------
+
+    async Task LoadStats()
+    {
+        statsError = null;
+        try { stats = await Api.GetAsync<ProfileStatsDto>("api/auth/me/stats"); }
+        catch (ApiException ex) { statsError = ex.Message; }
+    }
+
+    async Task ToggleStats()
+    {
+        statsHidden = !statsHidden;
+        try { await JS.InvokeVoidAsync("localStorage.setItem", StatsHiddenKey, statsHidden ? "1" : "0"); }
+        catch (JSException) { }
+    }
+
+    static string Duration(long seconds)
+    {
+        if (seconds <= 0) return "0 хв";
+        if (seconds < 60) return "< 1 хв";
+        var t = TimeSpan.FromSeconds(seconds);
+        var hours = (int)t.TotalHours;
+        return hours > 0 ? $"{hours} год {t.Minutes} хв" : $"{t.Minutes} хв";
+    }
+
+    static string Plural(int n, string one, string few, string many)
+    {
+        var m10 = n % 10; var m100 = n % 100;
+        if (m10 == 1 && m100 != 11) return one;
+        if (m10 is >= 2 and <= 4 && m100 is < 12 or > 14) return few;
+        return many;
+    }
+
+    // ---------- Пагінація історії ----------
+
+    RenderFragment More(int left) => __builder =>
+    {
+        if (left > 0)
+        {
+            <div class="show-more">
+                <button class="btn" @onclick="ShowMore">Показати ще @Math.Min(left, PageSize)</button>
+            </div>
+        }
+    };
+
+    void ShowMore() => visible += PageSize;
+
+    // ---------- Історія та архів ----------
+
+    async Task LoadHistory()
+    {
+        historyError = null;
+        try { history = await Api.GetAsync<List<AttemptHistoryDto>>($"api/attempts/mine?archived={showArchive.ToString().ToLower()}"); }
+        catch (ApiException ex) { historyError = ex.Message; }
+    }
+
+    async Task SwitchTab(bool archive)
+    {
+        if (showArchive == archive) return;
+        showArchive = archive;
+        history = null;
+        visible = PageSize;
+        await LoadHistory();
+    }
+
+    /// <summary>Спроби, згруповані за тестом; групи й спроби в них — від найновішої.</summary>
+    IEnumerable<List<AttemptHistoryDto>> Groups() =>
+        history!.GroupBy(x => x.TestId).Select(g => g.ToList());
+
+    void Toggle(Guid testId)
+    {
+        if (!expanded.Remove(testId)) expanded.Add(testId);
+    }
+
+    async Task Run(Func<Task> action)
+    {
+        busy = true;
+        historyError = null;
+        try
+        {
+            await action();
+            await LoadHistory();
+        }
+        catch (ApiException ex) { historyError = ex.Message; }
+        finally { busy = false; }
+    }
+
+    Task Archive(Guid id) => Run(() => Api.PostAsync($"api/attempts/{id}/archive"));
+    Task ArchiveTest(Guid testId) => Run(() => Api.PostAsync($"api/attempts/by-test/{testId}/archive"));
+    Task Restore(Guid id) => Run(() => Api.PostAsync($"api/attempts/{id}/restore"));
+
+    static string Score(AttemptHistoryDto x) => $"{x.Score:0.##} / {x.MaxScore:0.##}";
+    static string Date(DateTimeOffset? d) => d?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "";
+
+    // ---------- Ім'я та фото ----------
+
+    string Initial() => string.IsNullOrWhiteSpace(profile?.DisplayName) ? "?" : profile!.DisplayName.Trim()[..1].ToUpper();
+
+    void StartEditName()
+    {
+        nameDraft = profile!.DisplayName;
+        editingName = true;
+        error = null;
+    }
+
+    void CancelName() => editingName = false;
+
+    bool idCopied;
+
+    async Task CopyId()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", profile!.PublicId);
+            idCopied = true;
+            StateHasChanged();
+            await Task.Delay(1500);
+            idCopied = false;
+        }
+        catch (JSException) { error = "Не вдалося скопіювати ID."; }
+    }
+
+    async Task NameKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await SaveName();
+        else if (e.Key == "Escape") CancelName();
+    }
+
+    async Task SaveName()
+    {
+        var name = nameDraft.Trim();
+        if (name.Length == 0) { error = "Ім'я не може бути порожнім."; return; }
+        if (name == profile!.DisplayName) { editingName = false; return; }
+        if (await SaveProfile(name, profile.AvatarUrl)) editingName = false;
+    }
+
+    async Task UploadAvatar(InputFileChangeEventArgs e)
     {
         error = null;
-        saved = false;
+        uploading = true;
+        try
+        {
+            var url = await Api.UploadImageAsync(e.File);
+            await SaveProfile(profile!.DisplayName, url);
+        }
+        catch (ApiException ex) { error = ex.Message; }
+        finally { uploading = false; }
+    }
+
+    Task RemoveAvatar() => SaveProfile(profile!.DisplayName, null);
+
+    /// <summary>Зберігає ім'я та фото; у разі помилки профіль на сторінці лишається як був.</summary>
+    async Task<bool> SaveProfile(string name, string? avatarUrl)
+    {
+        error = null;
         busy = true;
         try
         {
-            await Api.PutAsync("api/auth/me", profile!);
-            await Auth.UpdateProfileAsync(profile!.DisplayName.Trim(), profile.AvatarUrl);
-            saved = true;
+            await Api.PutAsync("api/auth/me", new ProfileDto { DisplayName = name, Email = profile!.Email, AvatarUrl = avatarUrl });
+            profile.DisplayName = name;
+            profile.AvatarUrl = avatarUrl;
+            await Auth.UpdateProfileAsync(name, avatarUrl);
+            return true;
         }
-        catch (ApiException ex) { error = ex.Message; }
+        catch (ApiException ex) { error = ex.Message; return false; }
         finally { busy = false; }
     }
 

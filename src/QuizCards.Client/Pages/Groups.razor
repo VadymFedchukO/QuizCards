@@ -1,0 +1,199 @@
+@page "/groups"
+@inject ApiClient Api
+@inject NavigationManager Nav
+
+<PageTitle>Групи — QuizCards</PageTitle>
+
+<h1>Групи</h1>
+
+<div class="groups-tools">
+    <form class="box groups-form" @onsubmit="SearchGroups">
+        <label for="group-query">Приєднатися до групи</label>
+        <div class="groups-row">
+            <input id="group-query" type="text" maxlength="60" placeholder="Код або назва групи"
+                   autocomplete="off" @bind="query" @bind:event="oninput" />
+            <button type="submit" class="btn" disabled="@busy">Знайти</button>
+        </div>
+        @if (searchError != null) { <span class="field-error">@searchError</span> }
+    </form>
+
+    <form class="box groups-form" @onsubmit="CreateGroup">
+        <label for="group-name">Нова група</label>
+        <div class="groups-row">
+            <input id="group-name" type="text" maxlength="60" placeholder="Назва, наприклад 11-А фізика"
+                   autocomplete="off" @bind="newName" @bind:event="oninput" />
+            <button type="submit" class="btn primary" disabled="@busy">Створити групу</button>
+        </div>
+        <label class="check groups-private">
+            <input type="checkbox" @bind="isPrivate" />
+            Приватна група — вхід лише за паролем
+        </label>
+        @if (isPrivate)
+        {
+            <input type="password" maxlength="60" placeholder="Пароль, щонайменше 4 символи"
+                   autocomplete="new-password" aria-label="Пароль групи" @bind="newPassword" @bind:event="oninput" />
+            <span class="muted groups-private-hint">Групу не буде видно в пошуку за назвою — лише за кодом.</span>
+        }
+        @if (createError != null) { <span class="field-error">@createError</span> }
+    </form>
+</div>
+
+@if (found != null)
+{
+    <h2>Результати пошуку</h2>
+    @if (found.Count == 0)
+    {
+        <p class="muted">Групу не знайдено.</p>
+    }
+    else
+    {
+        <div class="grid">
+            @foreach (var g in found)
+            {
+                <div class="item-card group-card" @key="g.Id">
+                    @GroupBody(g)
+                    <div class="item-card-foot">
+                        @if (g.IsMember)
+                        {
+                            <a class="btn full" href="/groups/@g.Id">Відкрити</a>
+                        }
+                        else if (g.IsPrivate && joinTarget == g.Id)
+                        {
+                            <form class="groups-join" @onsubmit="() => JoinGroup(g)">
+                                <input type="password" maxlength="60" placeholder="Пароль групи" autocomplete="off"
+                                       aria-label="Пароль групи" @bind="joinPassword" @bind:event="oninput" />
+                                <button type="submit" class="btn primary" disabled="@busy">Увійти</button>
+                            </form>
+                            @if (joinError != null) { <span class="field-error">@joinError</span> }
+                        }
+                        else
+                        {
+                            <button type="button" class="btn primary full" disabled="@busy" @onclick="() => StartJoin(g)">Приєднатися</button>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+}
+
+<h2>Мої групи@(mine is null ? "" : $" ({mine.Count})")</h2>
+<ErrorAlert Message="@error" />
+@if (mine is null)
+{
+    if (error is null) { <Loading /> }
+}
+else if (mine.Count == 0)
+{
+    <p class="muted">Ви ще не берете участі в жодній групі. Знайдіть групу за кодом або створіть свою.</p>
+}
+else
+{
+    <div class="grid">
+        @foreach (var g in mine)
+        {
+            <a class="item-card group-card" href="/groups/@g.Id" @key="g.Id">
+                @GroupBody(g)
+            </a>
+        }
+    </div>
+}
+
+@code {
+    List<GroupDto>? mine, found;
+    string? query, newName, newPassword, error, searchError, createError;
+    bool busy, isPrivate;
+
+    // Приватна група, до якої користувач вводить пароль.
+    Guid? joinTarget;
+    string? joinPassword, joinError;
+
+    RenderFragment GroupBody(GroupDto g) =>@<text>
+        <div class="item-card-top">
+            <span class="group-card-tags">
+                <span class="badge">Група</span>
+                @if (g.IsPrivate)
+                {
+                    <span class="group-tag warn" title="Вхід лише за паролем">
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+                        Приватна
+                    </span>
+                }
+            </span>
+            @if (g.IsOwner) { <span class="group-tag accent">Ви автор</span> }
+        </div>
+        <h3>@g.Name</h3>
+        <div class="group-card-meta">
+            <span title="Автор групи">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1" /></svg>
+                @g.OwnerName
+            </span>
+            <span>
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4" /><path d="M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1" /><path d="M16 4a4 4 0 0 1 0 8M22 21v-1a6 6 0 0 0-4-5.6" /></svg>
+                @Plural.Members(g.MemberCount)
+            </span>
+            <span>
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h6" /></svg>
+                @Plural.Tests(g.TestCount)
+            </span>
+        </div>
+    </text>;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { mine = await Api.GetAsync<List<GroupDto>>("api/groups"); }
+        catch (ApiException ex) { error = ex.Message; }
+    }
+
+    async Task SearchGroups()
+    {
+        searchError = null;
+        if (string.IsNullOrWhiteSpace(query)) { searchError = "Введіть код або назву групи."; return; }
+        busy = true;
+        try { found = await Api.GetAsync<List<GroupDto>>("api/groups/search?q=" + Uri.EscapeDataString(query.Trim())); }
+        catch (ApiException ex) { searchError = ex.Message; }
+        finally { busy = false; }
+    }
+
+    async Task StartJoin(GroupDto g)
+    {
+        if (!g.IsPrivate) { await JoinGroup(g); return; }
+        joinTarget = g.Id;
+        joinPassword = null;
+        joinError = null;
+    }
+
+    async Task JoinGroup(GroupDto g)
+    {
+        searchError = null;
+        joinError = null;
+        if (g.IsPrivate && string.IsNullOrWhiteSpace(joinPassword)) { joinError = "Введіть пароль групи."; return; }
+        busy = true;
+        try
+        {
+            await Api.PostAsync($"api/groups/{g.Id}/join", new JoinGroupRequest(g.IsPrivate ? joinPassword!.Trim() : null));
+            Nav.NavigateTo($"/groups/{g.Id}");
+        }
+        catch (ApiException ex)
+        {
+            if (g.IsPrivate) joinError = ex.Message; else searchError = ex.Message;
+        }
+        finally { busy = false; }
+    }
+
+    async Task CreateGroup()
+    {
+        createError = null;
+        if (string.IsNullOrWhiteSpace(newName)) { createError = "Введіть назву групи."; return; }
+        var password = isPrivate ? (newPassword ?? "").Trim() : null;
+        if (isPrivate && password!.Length < 4) { createError = "Пароль має містити щонайменше 4 символи."; return; }
+        busy = true;
+        try
+        {
+            var id = await Api.PostAsync<Guid>("api/groups", new CreateGroupRequest(newName.Trim(), password));
+            Nav.NavigateTo($"/groups/{id}");
+        }
+        catch (ApiException ex) { createError = ex.Message; }
+        finally { busy = false; }
+    }
+}

@@ -1,4 +1,4 @@
-﻿@page "/"
+@page "/"
 @inject ApiClient Api
 @inject NavigationManager Nav
 @inject IJSRuntime JS
@@ -55,7 +55,8 @@ else
         <div class="history-head">
             <h2>Історія</h2>
             <form class="history-code" @onsubmit="LoadHistory">
-                <input type="text" placeholder="Назва, тема, дата" aria-label="Пошук в історії: назва, тема або дата" @bind="hQuery" />
+                <input type="text" placeholder="Назва, тема, дата" aria-label="Пошук в історії: назва, тема або дата"
+                       @bind="hQuery" @bind:event="oninput" @bind:after="HistoryQueryTyped" />
             </form>
             <div class="filter-wrap">
                 <button type="button" class="btn icon-btn @(HistoryFilterCount > 0 ? "on" : "")" @onclick="() => hFiltersOpen = !hFiltersOpen"
@@ -124,15 +125,14 @@ else
                     <p class="muted">Поки що порожньо. Пройдіть тест або вивчіть набір карток, і вони з'являться тут.</p>
                     <div class="history-empty-actions">
                         <button type="button" class="btn" @onclick="FocusSearch"><Icon Name="search" /> Знайти тест</button>
-                        <a class="btn" href="/tests/new">+ Створити тест</a>
-                        <a class="btn" href="/decks/new">+ Створити набір карток</a>
                     </div>
                 }
             </div>
         }
         else
         {
-            <div class="history-list">
+            @* На телефоні видно лише перші 3 записи; решту відкриває кнопка під списком *@
+            <div class="history-list @(hExpanded ? "expanded" : "")">
                 @* Рядок заголовків: підписує, які дані в кожній колонці *@
                 <div class="history-row history-header" aria-hidden="true">
                     <span class="hh-center">Тип</span>
@@ -180,10 +180,17 @@ else
                                 <span title="Час проходження">@FormatDuration(h.Date - started)</span>
                             }
                         </span>
-                        <span class="muted">@h.Date.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</span>
+                        <span class="muted history-date">@h.Date.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</span>
                     </a>
                 }
             </div>
+            @if (history.Count > 3)
+            {
+                <button type="button" class="history-more" @onclick="() => hExpanded = !hExpanded" aria-expanded="@(hExpanded ? "true" : "false")">
+                    @(hExpanded ? "Згорнути" : $"Показати всі ({history.Count})")
+                    <span class="history-more-caret @(hExpanded ? "open" : "")">▾</span>
+                </button>
+            }
         }
         </section>
 
@@ -254,20 +261,21 @@ else
 
             <ErrorAlert Message="@searchError" />
 
+            @* Блок завжди одного розміру: сітка 20 клітинок (порожні — невидимі «привиди» картки) і місце під нумерацію,
+               тож під час пошуку сторінка під курсором не стрибає. Повідомлення «завантаження/нічого немає» — поверх сітки. *@
             <div class="discover-panel">
                 @if (IsSearching && result is null)
                 {
-                    if (searchError is null) { <Loading /> }
+                    if (searchError is null) { <div class="discover-overlay"><Loading /></div> }
                 }
                 else if (PanelItems.Count == 0)
                 {
-                    <p class="muted discover-empty">
+                    <p class="muted discover-empty discover-overlay">
                         @(IsSearching ? "Нічого не знайдено. Спробуйте інший запит або послабте фільтри." : "Поки що немає публічних матеріалів.")
                     </p>
                 }
-                else
-                {
-                    <div class="discover-grid @(DiscoverPages > 1 ? "fixed" : "")">
+
+                    <div class="discover-grid fixed">
                         @foreach (var item in DiscoverPageItems)
                         {
                             var topic = item.Test?.Topic ?? item.Deck?.Topic;
@@ -286,17 +294,27 @@ else
                                 }
                             </div>
                         }
-                        @* Коли сторінок кілька, неповну останню доповнюємо порожніми клітинками — блок не змінює розміру *@
-                        @if (DiscoverPages > 1)
+                        @* Неповну сторінку доповнюємо невидимими картками-заповнювачами — блок не змінює розміру *@
+                        @for (var i = DiscoverPageItems.Count(); i < DiscoverPageSize; i++)
                         {
-                            for (var i = DiscoverPageItems.Count(); i < DiscoverPageSize; i++)
-                            {
-                                <div class="discover-item discover-filler" aria-hidden="true"></div>
-                            }
+                            <div class="discover-item discover-filler" aria-hidden="true">
+                                <div class="item-card">
+                                    <span class="badge">Тест</span>
+                                    <h3>&nbsp;</h3>
+                                    <span class="muted deck-desc">&nbsp;<br />&nbsp;</span>
+                                    <span class="muted">&nbsp;</span>
+                                    <div class="item-card-foot"><span class="discover-cat">&nbsp;</span></div>
+                                </div>
+                            </div>
                         }
                     </div>
 
-                    @if (DiscoverPages > 1)
+                    @if (DiscoverPages <= 1)
+                    {
+                        @* Місце під нумерацію тримаємо й тоді, коли сторінка одна *@
+                        <div class="pager pager-placeholder" aria-hidden="true"><span class="pager-btn">1</span></div>
+                    }
+                    else
                     {
                         <nav class="pager" aria-label="Сторінки">
                             <button type="button" class="pager-btn" disabled="@(discoverPage == 1)"
@@ -312,7 +330,6 @@ else
                                     @onclick="() => GoToPage(discoverPage + 1)" aria-label="Наступна сторінка">›</button>
                         </nav>
                     }
-                }
             </div>
         </section>
 }
@@ -376,12 +393,35 @@ else
     IEnumerable<DiscoverItemDto> DiscoverPageItems =>
         PanelItems.Skip((discoverPage - 1) * DiscoverPageSize).Take(DiscoverPageSize);
 
-    // Що показує сітка: під час пошуку — його результати (тести, потім набори), інакше — рекомендації.
+    // Що показує сітка: під час пошуку — його результати (найрелевантніші першими), інакше — рекомендації.
     List<DiscoverItemDto> PanelItems =>
         IsSearching
-            ? result is null ? [] : [.. result.Tests.Select(t => new DiscoverItemDto { Test = t }),
-                                     .. result.Decks.Select(d => new DiscoverItemDto { Deck = d })]
+            ? result is null ? [] : RankSearchItems(result, Q, Sort == "old")
             : discover?.Items ?? [];
+
+    // Тести й набори карток зводяться в один список: спершу ті, чия назва починається із запиту,
+    // далі — де з нього починається одне зі слів назви, далі — де він просто є в назві, решта (збіг у темі/описі) — у кінці.
+    // Усередині кожної групи — за датою, як вибрано у фільтрі.
+    static List<DiscoverItemDto> RankSearchItems(SearchResultDto found, string? query, bool oldFirst)
+    {
+        var items = found.Tests.Select(t => (Item: new DiscoverItemDto { Test = t }, t.Title, t.CreatedAt))
+            .Concat(found.Decks.Select(d => (Item: new DiscoverItemDto { Deck = d }, d.Title, d.CreatedAt)));
+        string q = (query ?? "").Trim();
+        var ranked = items.OrderBy(x => TitleRank(x.Title, q));
+        var dated = oldFirst ? ranked.ThenBy(x => x.CreatedAt) : ranked.ThenByDescending(x => x.CreatedAt);
+        return dated.Select(x => x.Item).ToList();
+    }
+
+    static int TitleRank(string title, string q)
+    {
+        if (q.Length == 0) return 0;
+        var cmp = StringComparison.CurrentCultureIgnoreCase;
+        if (title.StartsWith(q, cmp)) return 0;
+        var words = title.Split([' ', '-', ',', '.', ':', '«', '"', '('], StringSplitOptions.RemoveEmptyEntries);
+        if (words.Any(w => w.StartsWith(q, cmp))) return 1;
+        if (title.Contains(q, cmp)) return 2;
+        return 3;
+    }
 
     // Перемикання сторінки сітки: екран не прокручується — запам'ятовуємо позицію і повертаємо її після рендеру.
     async Task GoToPage(int page)
@@ -415,22 +455,48 @@ else
     // ---------- Історія ----------
     List<HistoryItemDto>? history;
     string? historyError;
+    bool hExpanded;
     string hKind = "all", hSort = "new", hQuery = "", hStatus = "all";
     int hDays;
 
     bool IsHistoryFiltered => hKind != "all" || hDays > 0 || hStatus != "all" || !string.IsNullOrWhiteSpace(hQuery);
 
+    int historyVersion;
+
     async Task LoadHistory()
     {
         // Помилка показується в самому блоці історії, решта головної працює.
+        // Номер запиту відкидає застарілі відповіді, що прийшли пізніше за новіші (живий пошук).
+        typingHistoryCts?.Cancel();
+        var version = ++historyVersion;
+        lastHistoryQuery = hQuery.Trim();
         historyError = null;
         try
         {
-            history = await Api.GetAsync<List<HistoryItemDto>>(
+            var found = await Api.GetAsync<List<HistoryItemDto>>(
                 $"api/history?kind={hKind}&days={hDays}&sort={hSort}&status={hStatus}&q={Uri.EscapeDataString(hQuery.Trim())}" +
                 $"&tz={(int)DateTimeOffset.Now.Offset.TotalMinutes}");
+            if (version != historyVersion) return;
+            history = found;
         }
-        catch (ApiException ex) { historyError = ex.Message; }
+        catch (ApiException ex) { if (version == historyVersion) historyError = ex.Message; }
+    }
+
+    // Живий пошук в історії: список оновлюється, коли користувач перестає друкувати.
+    CancellationTokenSource? typingHistoryCts;
+    string lastHistoryQuery = "";
+
+    async Task HistoryQueryTyped()
+    {
+        typingHistoryCts?.Cancel();
+        var cts = typingHistoryCts = new CancellationTokenSource();
+        try { await Task.Delay(TypingPauseMs, cts.Token); }
+        catch (TaskCanceledException) { return; }
+
+        // Той самий запит (напр., додали пробіл) — нічого не робимо.
+        var trimmed = hQuery.Trim();
+        if (trimmed == lastHistoryQuery) return;
+        await LoadHistory();
     }
 
     Task SetKind(string kind) { hKind = kind; return LoadHistory(); }
@@ -516,7 +582,7 @@ else
         await NavigateSearch(replace: true);
     }
 
-    public void Dispose() => typingCts?.Cancel();
+    public void Dispose() { typingCts?.Cancel(); typingHistoryCts?.Cancel(); }
 
     // Пошук змінює адресу, а після переходу браузер прокручує сторінку вгору.
     // Запам'ятовуємо позицію і повертаємо її, коли сітка оновиться, — користувач лишається біля блоку.

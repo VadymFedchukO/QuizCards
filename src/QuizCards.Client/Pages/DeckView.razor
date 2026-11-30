@@ -13,45 +13,65 @@
 }
 else
 {
-    <div class="box">
-        <h1>@deck.Title</h1>
-        @if (!string.IsNullOrEmpty(deck.Description)) { <p>@deck.Description</p> }
-        <div class="row muted" style="margin-bottom:14px">
-            <span>Автор: @deck.AuthorName</span>
-            <span>· @deck.CardCount карток</span>
-            @if (!string.IsNullOrEmpty(deck.Topic)) { <span>· Тема: @deck.Topic</span> }
-            <span class="badge">@Names.Of(deck.Visibility)</span>
-            @if (deck.SourceTestId is Guid testId) { <a href="/tests/@testId">· створено з тесту</a> }
+    <div class="box test-hero">
+        @if (deck.IsMine)
+        {
+            <a class="btn test-hero-edit" href="/decks/@deck.Id/edit">Редагувати</a>
+        }
+
+        <div class="test-hero-main">
+            <div class="test-hero-side">
+                @if (!string.IsNullOrEmpty(deck.CoverUrl))
+                {
+                    <img class="test-hero-cover" src="@deck.CoverUrl" alt="" />
+                }
+                else
+                {
+                    <div class="test-hero-cover placeholder">@(deck.Title.Length > 0 ? deck.Title[..1].ToUpper() : "?")</div>
+                }
+            </div>
+
+            <div class="test-hero-info">
+                <h1>@deck.Title</h1>
+                @if (!string.IsNullOrEmpty(deck.Description)) { <p class="test-hero-desc">Опис: @deck.Description</p> }
+                <dl class="test-hero-facts">
+                    <div><dt>Автор:</dt><dd>@deck.AuthorName</dd></div>
+                    <div><dt>Тема:</dt><dd>@(string.IsNullOrEmpty(deck.Topic) ? "—" : deck.Topic)</dd></div>
+                    <div><dt>Карток:</dt><dd>@deck.CardCount</dd></div>
+                    <div><dt>Статус:</dt><dd><span class="badge">@Names.Of(deck.Visibility)</span></dd></div>
+                    @if (deck.SourceTestId is Guid testId)
+                    {
+                        <div><dt>Джерело:</dt><dd><a href="/tests/@testId">створено з тесту</a></dd></div>
+                    }
+                </dl>
+            </div>
         </div>
 
-        <div class="stats" style="margin-bottom:16px">
-            <div class="stat"><b>@deck.DueCount</b><span class="muted">до повторення зараз</span></div>
-            <div class="stat"><b>@deck.NewCount</b><span class="muted">нових</span></div>
-            <div class="stat"><b>@deck.LearningCount</b><span class="muted">вивчаються</span></div>
-            <div class="stat"><b>@deck.LearnedCount</b><span class="muted">вивчено</span></div>
-        </div>
-
-        <div class="row">
-            <a class="btn primary" href="/decks/@deck.Id/study">Вчити</a>
-            @if (deck.IsMine)
-            {
-                <a class="btn" href="/decks/@deck.Id/edit">Редагувати</a>
-                <button class="btn danger" @onclick="Delete" disabled="@busy">Видалити</button>
-            }
-            else
-            {
-                <button class="btn" @onclick="ToggleSave" disabled="@busy">@(deck.IsSaved ? "Прибрати зі збережених" : "Зберегти")</button>
-            }
+        <div class="row between test-hero-actions">
+            <div class="row">
+                @if (!deck.IsMine)
+                {
+                    <button class="btn" @onclick="ToggleSave" disabled="@busy">@(deck.IsSaved ? "Прибрати з вподобаних" : "♥ Вподобати")</button>
+                }
+            </div>
+            <div class="row">
+                <a class="btn primary" href="/decks/@deck.Id/study">Вчити</a>
+                @if (deck.IsMine)
+                {
+                    <button class="btn danger" @onclick="Delete" disabled="@busy">Видалити</button>
+                }
+            </div>
         </div>
     </div>
 
     <h2>Картки</h2>
     <div class="box">
         <table>
-            <tr><th>Питання</th><th>Відповідь</th></tr>
-            @foreach (var c in deck.Cards)
+            <tr><th class="num-col">№</th><th>Питання</th><th>Відповідь</th></tr>
+            @foreach (var (c, i) in deck.Cards.Select((c, i) => (c, i)))
             {
                 <tr>
+                    <td class="num-col">@(i + 1)</td>
                     <td>
                         @c.Front
                         @if (!string.IsNullOrEmpty(c.ImageUrl)) { <img class="thumb" src="@c.ImageUrl" alt="" /> }

@@ -2,54 +2,44 @@
 @implements IDisposable
 @inject AuthService Auth
 @inject NavigationManager Nav
-@inject ApiClient Api
 
-@* Основний каркас: меню ліворуч, сторінка праворуч. *@
-<div class="layout">
-    <nav class="sidebar">
+@* Основний каркас: меню ліворуч, сторінка праворуч.
+   На телефоні меню ховається, а зверху з'являється шапка з кнопкою «☰» ліворуч. *@
+<div class="layout @(menuOpen ? "menu-open" : null)">
+    <header class="topbar">
+        <button type="button" class="menu-btn" aria-label="Відкрити меню" aria-expanded="@(menuOpen ? "true" : "false")" @onclick="ToggleMenu">
+            <Icon Name="menu" />
+        </button>
         <a class="logo" href="/">Quiz<span>Cards</span></a>
+    </header>
 
-        <div class="create">
-            <button type="button" class="btn primary full create-btn" @onclick="ToggleCreate"
-                    aria-haspopup="menu" aria-expanded="@(createOpen ? "true" : "false")">
-                <span class="create-plus" aria-hidden="true">+</span> Створити
+    @if (menuOpen)
+    {
+        <div class="sidebar-backdrop" @onclick="CloseMenu"></div>
+    }
+
+    <nav class="sidebar">
+        <div class="sidebar-head">
+            <a class="logo" href="/">Quiz<span>Cards</span></a>
+            <button type="button" class="menu-close" aria-label="Закрити меню" @onclick="CloseMenu">
+                <Icon Name="close" />
             </button>
-
-            @if (createOpen)
-            {
-                @* Прозорий шар: клік поза меню закриває його *@
-                <div class="create-backdrop" @onclick="CloseCreate"></div>
-                <div class="create-menu" role="menu">
-                    <a role="menuitem" href="/tests/new" @onclick="CloseCreate">
-                        <b>Тест</b>
-                        <span class="muted">Питання з варіантами відповідей</span>
-                    </a>
-                    <a role="menuitem" href="/decks/new" @onclick="CloseCreate">
-                        <b>Набір карток</b>
-                        <span class="muted">Картки для запам'ятовування</span>
-                    </a>
-                </div>
-            }
         </div>
 
-        @* Кнопка «Приєднатися»: вхід у тест за кодом *@
-        <div class="create join">
-            <button type="button" class="btn full create-btn join-btn" @onclick="ToggleJoin"
-                    aria-haspopup="dialog" aria-expanded="@(joinOpen ? "true" : "false")">
-                <Icon Name="join" /> Приєднатися
-            </button>
+        <div class="create create-pair">
+            <a class="btn primary full create-btn" href="/tests/new">
+                <span class="create-plus" aria-hidden="true">+</span> Тест
+            </a>
+            <a class="btn primary full create-btn" href="/decks/new">
+                <span class="create-plus" aria-hidden="true">+</span> Флешкартки
+            </a>
+        </div>
 
-            @if (joinOpen)
-            {
-                <div class="create-backdrop" @onclick="CloseJoin"></div>
-                <form class="create-menu join-menu" role="dialog" aria-label="Приєднатися за кодом" @onsubmit="JoinByCode">
-                    <label for="join-code">Код тесту</label>
-                    <input id="join-code" type="text" placeholder="Наприклад, K7Q2MX" maxlength="6"
-                           autocomplete="off" @bind="joinCode" />
-                    @if (joinError != null) { <span class="field-error">@joinError</span> }
-                    <button type="submit" class="btn primary full" disabled="@joinBusy">Приєднатися</button>
-                </form>
-            }
+        @* Кнопка «Групи»: сторінка з моїми групами, пошуком і створенням групи *@
+        <div class="create join">
+            <NavLink class="btn full create-btn join-btn" href="/groups">
+                <Icon Name="users" /> Групи
+            </NavLink>
         </div>
 
         <NavLink class="nav" href="/" Match="NavLinkMatch.All">Головна</NavLink>
@@ -85,53 +75,27 @@
 </div>
 
 @code {
-    bool createOpen;
+    bool menuOpen;
 
-    protected override void OnInitialized()
-    {
-        Nav.LocationChanged += OnLocationChanged;
-    }
+    protected override void OnInitialized() => Nav.LocationChanged += OnLocationChanged;
 
-    bool joinOpen, joinBusy;
-    string? joinCode, joinError;
-
-    void ToggleCreate() { createOpen = !createOpen; joinOpen = false; }
-    void CloseCreate() => createOpen = false;
-
-    void ToggleJoin() { joinOpen = !joinOpen; createOpen = false; joinError = null; }
-    void CloseJoin() => joinOpen = false;
-
-    async Task JoinByCode()
-    {
-        joinError = null;
-        if (string.IsNullOrWhiteSpace(joinCode)) { joinError = "Введіть код тесту."; return; }
-        joinBusy = true;
-        try
-        {
-            var id = await Api.GetAsync<Guid>("api/tests/code/" + Uri.EscapeDataString(joinCode.Trim()));
-            joinCode = null;
-            Nav.NavigateTo($"/tests/{id}");
-        }
-        catch (ApiException ex) { joinError = ex.Message; }
-        finally { joinBusy = false; }
-    }
-
+    // Після переходу на іншу сторінку меню на телефоні закривається само
     void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
     {
-        if (!createOpen && !joinOpen) return;
-        createOpen = false;
-        joinOpen = false;
+        if (!menuOpen) return;
+        menuOpen = false;
         InvokeAsync(StateHasChanged);
     }
 
+    void ToggleMenu() => menuOpen = !menuOpen;
+    void CloseMenu() => menuOpen = false;
+
     async Task Logout()
     {
+        menuOpen = false;
         await Auth.LogoutAsync();
         Nav.NavigateTo("/login");
     }
 
-    public void Dispose()
-    {
-        Nav.LocationChanged -= OnLocationChanged;
-    }
+    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
 }

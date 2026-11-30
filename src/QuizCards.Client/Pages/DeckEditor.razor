@@ -5,6 +5,7 @@
 
 <PageTitle>@(Id is null ? "Новий набір" : "Редагування набору") — QuizCards</PageTitle>
 
+<div class="editor-page deck-editor">
 <h1>@(Id is null ? "Новий набір карток" : "Редагування набору")</h1>
 
 @if (deck is null)
@@ -14,60 +15,72 @@
 }
 else
 {
-    <div class="box">
-        <div class="field">
-            <label>Назва *</label>
-            <input type="text" @bind="deck.Title" />
+    @* ---------- Загальні налаштування: заставка у форматі екрана телефона + поля ---------- *@
+    <div class="box deck-hero-form">
+        <div class="deck-phone">
+            <ImagePicker @bind-Url="deck.CoverUrl" Cover="true" CoverClass="deck-phone-screen" EmptyText="Додати фото на заставку">
+                <div class="deck-phone-overlay">
+                    <span class="deck-phone-badge">Картки · @deck.Cards.Count</span>
+                    <b>@(string.IsNullOrWhiteSpace(deck.Title) ? "Назва набору" : deck.Title)</b>
+                    @if (!string.IsNullOrWhiteSpace(deck.Description)) { <span>@deck.Description</span> }
+                </div>
+            </ImagePicker>
+            <span class="muted deck-phone-hint">Вертикальне фото 9:16 — як екран телефона</span>
         </div>
-        <div class="field">
-            <label>Опис</label>
+
+        <div class="deck-hero-info">
+            <input type="text" class="test-hero-title-input" placeholder="Назва набору *" aria-label="Назва набору" @bind="deck.Title" @bind:event="oninput" />
             <div class="desc-field">
-                <textarea class="desc-input" maxlength="@Limits.Description"
+                <textarea class="desc-input" placeholder="Опис" aria-label="Опис" maxlength="@Limits.Description"
                           @bind="deck.Description" @bind:event="oninput"></textarea>
                 <span class="desc-counter muted">@(deck.Description?.Length ?? 0) / @Limits.Description</span>
             </div>
-        </div>
-        <div class="fields-2">
-            <div class="field">
-                <label>Тема</label>
-                <TopicPicker @bind-Value="deck.Topic" />
-            </div>
-            <div class="field">
-                <label>Хто бачить набір</label>
-                <select @bind="deck.Visibility">
-                    @foreach (var v in VisibilityOptions.ForDecks)
-                    {
-                        <option value="@v">@Names.Of(v)</option>
-                    }
-                </select>
+            <div class="test-hero-form-rows">
+                <label for="df-topic">Тема:</label>
+                <div id="df-topic"><TopicPicker @bind-Value="deck.Topic" /></div>
+
+                <label for="df-visibility">Хто бачить:</label>
+                <div>
+                    <select id="df-visibility" @bind="deck.Visibility">
+                        @foreach (var v in VisibilityOptions.ForDecks)
+                        {
+                            <option value="@v">@Names.Of(v)</option>
+                        }
+                    </select>
+                </div>
             </div>
         </div>
     </div>
 
-    @for (int i = 0; i < deck.Cards.Count; i++)
-    {
-        var c = deck.Cards[i];
-        int index = i;
-        <div class="box question-box" @key="c">
-            <div class="row between" style="margin-bottom:10px">
-                <h3>Картка @(index + 1)</h3>
-                <button type="button" class="btn small danger" @onclick="() => deck.Cards.RemoveAt(index)">Видалити</button>
-            </div>
-            <div class="fields-2">
-                <div class="field">
-                    <label>Лицьова сторона (питання) *</label>
-                    <textarea @bind="c.Front"></textarea>
+    @* ---------- Картки: вертикальні, як екран телефона ---------- *@
+    <h2>Картки <span class="muted">(@deck.Cards.Count)</span></h2>
+    <div class="deck-card-grid">
+        @for (int i = 0; i < deck.Cards.Count; i++)
+        {
+            var c = deck.Cards[i];
+            int index = i;
+            <div class="deck-card-edit" @key="c">
+                <div class="row between deck-card-head">
+                    <b>Картка @(index + 1)</b>
+                    <button type="button" class="btn small danger" @onclick="() => deck.Cards.RemoveAt(index)">Видалити</button>
                 </div>
-                <div class="field">
-                    <label>Зворотна сторона (відповідь) *</label>
-                    <textarea @bind="c.Back"></textarea>
+                <div class="deck-card-side">
+                    <label>Питання *</label>
+                    <textarea placeholder="Лицьова сторона" @bind="c.Front"></textarea>
                 </div>
+                <div class="deck-card-divider" aria-hidden="true"></div>
+                <div class="deck-card-side">
+                    <label>Відповідь *</label>
+                    <textarea placeholder="Зворотна сторона" @bind="c.Back"></textarea>
+                </div>
+                <ImagePicker @bind-Url="c.ImageUrl" />
             </div>
-            <ImagePicker @bind-Url="c.ImageUrl" />
-        </div>
-    }
-
-    <button type="button" class="btn" @onclick="() => deck.Cards.Add(new CardEditDto())">+ Додати картку</button>
+        }
+        <button type="button" class="deck-card-add" @onclick="() => deck.Cards.Add(new CardEditDto())">
+            <span class="deck-card-add-plus">+</span>
+            Додати картку
+        </button>
+    </div>
 
     <div class="box row" style="margin-top:16px; position:sticky; bottom:0">
         <button class="btn primary" @onclick="Save" disabled="@busy">Зберегти набір</button>
@@ -75,6 +88,7 @@ else
         <ErrorAlert @bind-Message="error" />
     </div>
 }
+</div>
 
 @code {
     [Parameter] public Guid? Id { get; set; }
