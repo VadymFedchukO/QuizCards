@@ -1110,6 +1110,15 @@ th { font-size: 13px; color: var(--muted); font-weight: 600; }
 .flashcard-answer { font-weight: 700; }
 .flashcard-hint { font-size: 14px; margin: 24px 0 0; }
 
+/* Дві кнопки самооцінки SM-2 під карткою (між стрілками на широкому екрані) */
+.grades { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 14px; }
+.study .grades { margin-left: 62px; margin-right: 62px; } /* ширина стрілки 48px + проміжок 14px */
+.grades .btn { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.grades .btn small { font-weight: normal; color: var(--muted); }
+@media (max-width: 600px) {
+    .study .grades { margin-left: 0; margin-right: 0; }
+}
+
 /* Середні екрани: заголовок і хрестик над карткою */
 @media (max-width: 1400px) {
     .study { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title close" "body body"; max-width: 980px; margin: 0 auto; }

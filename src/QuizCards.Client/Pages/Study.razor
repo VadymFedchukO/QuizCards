@@ -19,37 +19,35 @@
     <div class="study-body">
         <ErrorAlert Message="@error" />
 
-        @if (cards is null)
+        @if (queue is null)
         {
             if (error is null) { <Loading /> }
         }
-        else if (cards.Count == 0)
+        else if (queue.Count == 0)
         {
             <div class="box" style="text-align:center">
-                <h1>Немає карток для вивчення</h1>
-                <p class="muted">Додайте картки до набору, щоб почати вивчення.</p>
+                @if (reviewed.Count > 0)
+                {
+                    <h1>Сеанс завершено!</h1>
+                    <p>Повторено карток: <b>@reviewed.Count</b>. Наступні повторення система запланує сама.</p>
+                }
+                else
+                {
+                    <h1>Немає карток для повторення</h1>
+                    <p class="muted">Усі картки вже повторено. Поверніться пізніше — картки з'являться, коли настане час їх повторити.</p>
+                }
                 <a class="btn primary" href="/decks/@Id">До набору</a>
-            </div>
-        }
-        else if (finished)
-        {
-            <div class="box" style="text-align:center">
-                <h1>Сеанс завершено!</h1>
-                <p>Переглянуто карток: <b>@cards.Count</b>.</p>
-                <div class="study-finish-actions">
-                    <button type="button" class="btn" @onclick="Restart">Переглянути ще раз</button>
-                    <a class="btn primary" href="/decks/@Id">До набору</a>
-                </div>
             </div>
         }
         else
         {
-            var card = cards[index];
+            var card = queue[index];
+            var state = new Sm2State(card.Repetitions, card.EaseFactor, card.IntervalDays);
             var hasImage = !string.IsNullOrEmpty(card.ImageUrl);
-            var isLast = index == cards.Count - 1;
 
             <div class="study-meta muted">
-                <span>Картка @(index + 1) з @cards.Count</span>
+                <span>Залишилось: @queue.Count</span>
+                <span>@(card.IsNew ? "Нова картка" : "Повторення")</span>
             </div>
 
             <div class="study-nav">
@@ -58,29 +56,41 @@
                     <Icon Name="chevron-left" />
                 </button>
 
-                @* Клік або пробіл — перевернути картку. ← / → — гортати. *@
+                @* Клік або пробіл — перевернути картку. ← / → — гортати. 1 / 2 — оцінки. *@
                 <div class="flashcard @(hasImage ? "has-image" : "")" tabindex="0" @ref="cardElement" @onclick="Flip" @onkeydown="OnKey">
                     <div class="flashcard-content">
                         @if (hasImage) { <img src="@card.ImageUrl" alt="" /> }
                         <div class="flashcard-question">@card.Front</div>
-
                         @if (flipped)
                         {
                             <hr />
                             <div class="flashcard-answer">@card.Back</div>
                         }
                     </div>
-
                     <p class="flashcard-hint muted">
-                        @(flipped ? "← → — гортати картки" : "Натисніть на картку або пробіл, щоб побачити відповідь")
+                        @(flipped ? "Запам'ятали відповідь? Оберіть кнопку нижче (клавіші 1 і 2)"
+                                  : "Натисніть на картку або пробіл, щоб побачити відповідь")
                     </p>
                 </div>
 
-                <button type="button" class="nav-arrow next" title="@(isLast ? "Завершити (→)" : "Наступна картка (→)")"
-                        aria-label="@(isLast ? "Завершити" : "Наступна картка")" @onclick="Next">
+                <button type="button" class="nav-arrow next" title="Наступна картка (→)" aria-label="Наступна картка"
+                        disabled="@(index == queue.Count - 1)" @onclick="Next">
                     <Icon Name="chevron-right" />
                 </button>
             </div>
+
+            @if (flipped)
+            {
+                @* Самооцінка за SM-2: під кожною кнопкою — через скільки днів картка з'явиться знову. *@
+                <div class="grades">
+                    @foreach (var (grade, key, label) in Grades)
+                    {
+                        <button type="button" class="btn" disabled="@busy" @onclick="() => Grade(grade)">
+                            @label <small>через @Days(Sm2.PreviewDays(state, grade)) · @key</small>
+                        </button>
+                    }
+                </div>
+            }
         }
     </div>
 </div>
@@ -88,17 +98,26 @@
 @code {
     [Parameter] public Guid Id { get; set; }
 
-    List<StudyCardDto>? cards;
-    int index;
+    // Дві кнопки замість чотирьох оцінок SM-2: «частіше» = «Не пам'ятаю» (q = 1, картка повториться ще в цьому сеансі),
+    // «запам'ятав» = «Добре» (q = 4, звичайне зростання інтервалу: 1 → 6 → 15 днів …).
+    static readonly (ReviewGrade Grade, string Key, string Label)[] Grades =
+    [
+        (ReviewGrade.Again, "1", "Показувати частіше"),
+        (ReviewGrade.Good, "2", "Вже запам'ятав")
+    ];
+
+    List<StudyCardDto>? queue;              // картки, які ще треба оцінити в цьому сеансі
+    int index;                              // поточна картка в черзі
     ElementReference cardElement;
-    bool flipped, needFocus, finished;
+    bool flipped, busy, needFocus;
+    readonly HashSet<Guid> reviewed = new(); // різні картки, які повторили в цьому сеансі
     string? error;
 
     protected override async Task OnInitializedAsync()
     {
         try
         {
-            cards = await Api.GetAsync<List<StudyCardDto>>($"api/decks/{Id}/study");
+            queue = await Api.GetAsync<List<StudyCardDto>>($"api/decks/{Id}/study");
             needFocus = true;
         }
         catch (ApiException ex) { error = ex.Message; }
@@ -107,19 +126,20 @@
     // Фокус на картці, щоб одразу працювали клавіші.
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (needFocus && cards is { Count: > 0 } && !finished)
+        if (needFocus && queue is { Count: > 0 })
         {
             needFocus = false;
             await cardElement.FocusAsync();
         }
     }
 
-    /// <summary>Хрестик: якщо сеанс не завершено — питаємо підтвердження, потім повертаємо до набору.</summary>
+    /// <summary>Хрестик: якщо ще є картки — питаємо підтвердження, потім повертаємо до набору.</summary>
     async Task AskExit()
     {
-        if (cards is { Count: > 0 } && !finished)
+        if (queue is { Count: > 0 })
         {
-            if (!await Confirm.ConfirmAsync("Ви впевнені, що хочете вийти з вивчення?", "Вийти з вивчення", "Вийти")) return;
+            const string text = "Ви впевнені, що хочете вийти? Оцінки вже повторених карток збережено.";
+            if (!await Confirm.ConfirmAsync(text, "Вийти з вивчення", "Вийти")) return;
         }
         Nav.NavigateTo($"/decks/{Id}");
     }
@@ -140,24 +160,56 @@
 
     void Next()
     {
-        if (cards is null) return;
-        if (index < cards.Count - 1) GoTo(index + 1);
-        else finished = true;
+        if (queue is not null && index < queue.Count - 1) GoTo(index + 1);
     }
 
-    void Restart()
-    {
-        finished = false;
-        GoTo(0);
-    }
-
-    void OnKey(KeyboardEventArgs e)
+    async Task OnKey(KeyboardEventArgs e)
     {
         switch (e.Key)
         {
-            case " ": Flip(); break;
-            case "ArrowLeft": Prev(); break;
-            case "ArrowRight": Next(); break;
+            case " ": Flip(); return;
+            case "ArrowLeft": Prev(); return;
+            case "ArrowRight": Next(); return;
         }
+        if (!flipped) return;
+        var match = Grades.FirstOrDefault(g => g.Key == e.Key);
+        if (match.Key != null) await Grade(match.Grade);
     }
+
+    async Task Grade(ReviewGrade grade)
+    {
+        if (busy || queue is not { Count: > 0 }) return;
+        var card = queue[index];
+        busy = true;
+        error = null;
+        try
+        {
+            await Api.PostAsync<ReviewResultDto>($"api/cards/{card.Id}/review", new ReviewRequest((int)grade));
+
+            // Той самий розрахунок, що й на сервері: оновлюємо стан картки в черзі.
+            var next = Sm2.Review(new Sm2State(card.Repetitions, card.EaseFactor, card.IntervalDays), (int)grade);
+            card.Repetitions = next.Repetitions;
+            card.EaseFactor = next.EaseFactor;
+            card.IntervalDays = next.IntervalDays;
+            card.IsNew = false;
+
+            queue.RemoveAt(index);
+            reviewed.Add(card.Id);
+            // «Не пам'ятаю» і «Важко» — показати картку ще раз у кінці сеансу.
+            if (grade < ReviewGrade.Good) queue.Add(card);
+
+            // На місці оціненої — наступна картка; після останньої повертаємось на початок черги.
+            GoTo(index < queue.Count ? index : 0);
+        }
+        catch (ApiException ex) { error = ex.Message; }
+        finally { busy = false; }
+    }
+
+    /// <summary>«1 день», «3 дні», «15 днів», «21 день».</summary>
+    static string Days(int days) => (days % 10, days % 100) switch
+    {
+        (1, not 11) => $"{days} день",
+        (>= 2 and <= 4, < 12 or > 14) => $"{days} дні",
+        _ => $"{days} днів"
+    };
 }
