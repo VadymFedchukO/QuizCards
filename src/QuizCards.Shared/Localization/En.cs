@@ -83,7 +83,7 @@ public static class En
         ["Канберра"] = "Canberra",
         ["Сідней"] = "Sydney",
         ["Вчіться короткими сесіями"] = "Learn in short sessions",
-        ["Тести, флеш-картки і повторення з інтервалами — щоб запам'ятати надовго."] = "Tests, flashcards and spaced repetition — to remember for a long time.",
+        ["Тести, флеш-картки і групи з викладачем — усе для навчання в одному місці."] = "Tests, flashcards and classes with your teacher — everything for learning in one place.",
 
         // MainLayout.razor
         ["Відкрити меню"] = "Open menu",
