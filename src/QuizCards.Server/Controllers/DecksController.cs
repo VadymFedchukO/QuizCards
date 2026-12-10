@@ -57,6 +57,7 @@ public class DecksController(AppDbContext db) : ApiControllerBase
     public async Task<ActionResult<Guid>> Create(DeckEditDto dto)
     {
         if (Validate(dto) is string err) return Error(err);
+        if (!RoleRules.CanUse(await db.RoleOfAsync(UserId), dto.Visibility)) return Error(RoleRules.PublishError);
         var d = new Deck { AuthorId = UserId };
         Apply(d, dto);
         db.Decks.Add(d);
@@ -71,6 +72,8 @@ public class DecksController(AppDbContext db) : ApiControllerBase
         var d = await db.Decks.Include(x => x.Cards).FirstOrDefaultAsync(x => x.Id == id);
         if (d is null) return NotFoundError("Набір не знайдено");
         if (d.AuthorId != UserId) return Forbidden();
+        if (dto.Visibility != d.Visibility && !RoleRules.CanUse(await db.RoleOfAsync(UserId), dto.Visibility))
+            return Error(RoleRules.PublishError);
         Apply(d, dto);
         await db.SaveChangesAsync();
         return NoContent();

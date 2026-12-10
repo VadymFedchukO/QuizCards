@@ -1,0 +1,46 @@
+@inject AuthService Auth
+@inject NavigationManager Nav
+
+@* Вибір типу облікового запису при першому вході. Від нього залежать меню і права:
+   учень створює матеріали для себе, викладач — публікує їх, створює класи й веде журнал оцінок. *@
+<div class="role-picker">
+    <h1>@L.T("Як ви будете користуватися QuizCards?")</h1>
+    <p class="muted">@L.T("Від цього залежить, яке вікно ви побачите. Змінити вибір можна будь-коли в профілі.")</p>
+
+    <div class="role-options">
+        <button type="button" class="role-option" disabled="@busy" @onclick="() => Choose(UserRole.Student)">
+            <span class="role-option-icon student"><Icon Name="user" /></span>
+            <b>@L.T("Я навчаюся")</b>
+            <span>@L.T("Учень, студент або той, хто вчиться самостійно")</span>
+            <ul>
+                <li>@L.T("тести й флешкартки для себе")</li>
+                <li>@L.T("завдання від викладача та оцінки")</li>
+                <li>@L.T("пошук матеріалів і власна статистика")</li>
+            </ul>
+        </button>
+        <button type="button" class="role-option" disabled="@busy" @onclick="() => Choose(UserRole.Teacher)">
+            <span class="role-option-icon teacher"><Icon Name="users" /></span>
+            <b>@L.T("Я викладаю")</b>
+            <span>@L.T("Вчитель, викладач або автор навчальних матеріалів")</span>
+            <ul>
+                <li>@L.T("публікація тестів і наборів у пошуку")</li>
+                <li>@L.T("класи-групи і видача завдань")</li>
+                <li>@L.T("журнал оцінок за 12-бальною шкалою")</li>
+            </ul>
+        </button>
+    </div>
+    <ErrorAlert Message="@error" />
+</div>
+
+@code {
+    bool busy;
+    string? error;
+
+    async Task Choose(UserRole role)
+    {
+        busy = true;
+        error = (await Auth.SetRoleAsync(role))?.Message;
+        busy = false;
+        if (error is null) Nav.NavigateTo("/", forceLoad: false);
+    }
+}

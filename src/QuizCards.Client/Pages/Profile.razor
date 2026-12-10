@@ -3,6 +3,7 @@
 @inject AuthService Auth
 @inject NavigationManager Nav
 @inject IJSRuntime JS
+@inject ConfirmService Confirm
 
 <PageTitle>@L.T("Профіль — QuizCards")</PageTitle>
 
@@ -79,6 +80,23 @@ else
         </div>
 
         <button class="btn danger profile-logout" @onclick="Logout">@L.T("Вийти з акаунта")</button>
+    </div>
+
+    @* Тип облікового запису: від нього залежать меню і права (публікація, групи, журнал оцінок) *@
+    <div class="box role-box">
+        <div class="role-box-text">
+            <b>@L.T("Тип облікового запису")</b>
+            <span class="muted">
+                @(Auth.IsTeacher
+                    ? L.T("Викладач: публікує тести й набори в пошуку, створює класи-групи і веде журнал оцінок.")
+                    : L.T("Учень: створює тести й флешкартки для себе, ділиться ними за посиланням, виконує завдання від викладача."))
+            </span>
+            @if (roleError != null) { <span class="field-error">@roleError</span> }
+        </div>
+        <div class="segmented role-switch" role="group" aria-label="@L.T("Тип облікового запису")">
+            <button type="button" class="@(Auth.IsTeacher ? "" : "on")" disabled="@busy" @onclick="() => ChangeRole(UserRole.Student)">@L.T("Учень")</button>
+            <button type="button" class="@(Auth.IsTeacher ? "on" : "")" disabled="@busy" @onclick="() => ChangeRole(UserRole.Teacher)">@L.T("Викладач")</button>
+        </div>
     </div>
 
     <div class="section-head">
@@ -225,6 +243,21 @@ else
     string nameDraft = "";
     int visible = PageSize;
     readonly HashSet<Guid> expanded = new();
+
+    string? roleError;
+
+    async Task ChangeRole(UserRole role)
+    {
+        roleError = null;
+        if (Auth.Role == role) return;
+        if (role == UserRole.Student && !await Confirm.ConfirmAsync(
+                L.T("Ваші публічні тести стануть закритими, а набори карток — доступними за посиланням. Створені класи залишаться, але нові створювати буде не можна."),
+                L.T("Стати учнем?"), L.T("Стати учнем")))
+            return;
+        busy = true;
+        roleError = (await Auth.SetRoleAsync(role))?.Message;
+        busy = false;
+    }
 
     protected override async Task OnInitializedAsync()
     {

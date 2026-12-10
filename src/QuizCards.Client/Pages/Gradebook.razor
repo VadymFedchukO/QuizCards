@@ -1,0 +1,291 @@
+@page "/gradebook"
+@inject ApiClient Api
+@inject AuthService Auth
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>@L.T("Журнал оцінок — QuizCards")</PageTitle>
+
+<div class="gradebook-page">
+<div class="row between gradebook-head">
+    <h1>@L.T("Журнал оцінок")</h1>
+    @if (book != null && book.Students.Count > 0)
+    {
+        <button type="button" class="btn no-print" @onclick="Print"><Icon Name="print" /> @L.T("Друкувати")</button>
+    }
+</div>
+
+@if (!Auth.IsTeacher)
+{
+    <div class="box empty-box">
+        <p>@L.T("Журнал оцінок доступний лише викладачам.")</p>
+        <p class="muted">@L.T("Змінити тип облікового запису можна в профілі.")</p>
+    </div>
+}
+else if (groups is null)
+{
+    <ErrorAlert Message="@error" />
+    if (error is null) { <Loading /> }
+}
+else if (groups.Count == 0)
+{
+    <div class="box empty-box">
+        <p>@L.T("У вас ще немає класів.")</p>
+        <p class="muted">@L.T("Створіть групу, повідомте учням її код і надайте групі тест — результати з'являться тут.")</p>
+        <a class="btn primary" href="/groups">@L.T("Створити клас")</a>
+    </div>
+}
+else
+{
+    <div class="box gradebook-tools no-print">
+        <div class="field">
+            <label for="gb-group">@L.T("Клас")</label>
+            <select id="gb-group" value="@groupId" @onchange="ChangeGroup">
+                @foreach (var g in groups)
+                {
+                    <option value="@g.Id">@g.Name</option>
+                }
+            </select>
+        </div>
+        <div class="field">
+            <label for="gb-find">@L.T("Учень")</label>
+            <input id="gb-find" type="search" placeholder="@L.T("Пошук за ім'ям")" @bind="find" @bind:event="oninput" />
+        </div>
+        <div class="field">
+            <label for="gb-sort">@L.T("Сортування")</label>
+            <select id="gb-sort" @bind="sort">
+                <option value="name">@L.T("За ім'ям (А–Я)")</option>
+                <option value="avg-desc">@L.T("Середній бал: спершу вищі")</option>
+                <option value="avg-asc">@L.T("Середній бал: спершу нижчі")</option>
+            </select>
+        </div>
+    </div>
+
+    <ErrorAlert Message="@error" />
+    @if (book is null)
+    {
+        if (error is null) { <Loading /> }
+    }
+    else
+    {
+        <div class="print-only gradebook-print-title">
+            <b>@L.T("Журнал оцінок"): @book.GroupName</b>
+            <span>@DateTime.Now.ToString("dd.MM.yyyy")</span>
+        </div>
+
+        @if (book.Students.Count == 0)
+        {
+            <div class="box empty-box">
+                <p>@L.T("До класу ще ніхто не приєднався.")</p>
+                <p class="muted">@L.T("Код класу можна знайти на сторінці групи.") <a href="/groups/@book.GroupId">@L.T("Відкрити групу")</a></p>
+            </div>
+        }
+        else if (book.Tests.Count == 0)
+        {
+            <div class="box empty-box">
+                <p>@L.T("Класу ще не надано жодного тесту.")</p>
+                <p class="muted"><a href="/groups/@book.GroupId">@L.T("Надати тест на сторінці групи")</a></p>
+            </div>
+        }
+        else
+        {
+            <div class="box gradebook-box">
+                <div class="gradebook-scroll">
+                    <table class="gradebook">
+                        <thead>
+                            <tr>
+                                <th class="gb-name">@L.T("Учень")</th>
+                                @foreach (var t in book.Tests)
+                                {
+                                    <th class="gb-test" title="@t.Title">
+                                        <a href="/tests/@t.TestId">@t.Title</a>
+                                        <span class="muted">@t.AddedAt.ToLocalTime().ToString("dd.MM")@(t.ExpiresAt is { } e ? " – " + e.ToLocalTime().ToString("dd.MM") : "")</span>
+                                    </th>
+                                }
+                                <th class="gb-avg">@L.T("Середній")</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var s in Visible)
+                            {
+                                <tr @key="s.UserId">
+                                    <td class="gb-name">@s.Name</td>
+                                    @foreach (var c in s.Cells)
+                                    {
+                                        <td class="gb-cell">
+                                            <button type="button" class="grade-btn @GradeClass(c.Grade) @(c.ManualGrade != null ? "manual" : "")"
+                                                    title="@CellTitle(c)" @onclick="() => Open(s, c)">
+                                                <b>@(c.Grade?.ToString() ?? "—")</b>
+                                                @if (c.BestPercent is int p) { <span>@p %</span> }
+                                                @if (!string.IsNullOrEmpty(c.Comment)) { <i class="grade-note" aria-hidden="true"></i> }
+                                            </button>
+                                        </td>
+                                    }
+                                    <td class="gb-avg"><b>@(s.Average?.ToString("0.0") ?? "—")</b></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <p class="muted gradebook-legend no-print">
+                @L.T("Оцінка обчислюється з найкращої спроби: 12 балів — від 96 %, кожен бал — 1/12 шкали. Натисніть на клітинку, щоб виставити оцінку вручну або додати коментар. Оцінки, змінені вручну, позначено рамкою.")
+            </p>
+        }
+    }
+}
+</div>
+
+@if (editing is { } ed)
+{
+    <div class="modal-backdrop" @onclick="Close">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="grade-title" @onclick:stopPropagation>
+            <h3 id="grade-title" class="modal-title">@ed.Student.Name</h3>
+            <p class="modal-text">
+                @TestTitle(ed.Cell.TestId)<br />
+                @if (ed.Cell.BestPercent is int p)
+                {
+                    @L.T("Найкращий результат:") <b>@p %</b> @($"({L.T("спроб")}: {ed.Cell.Attempts})") <br />
+                    @L.T("Автоматична оцінка:") <b>@ed.Cell.AutoGrade</b>
+                }
+                else
+                {
+                    @L.T("Учень ще не проходив цей тест.")
+                }
+            </p>
+            <div class="stack">
+                <div class="field">
+                    <label for="grade-value">@L.T("Оцінка")</label>
+                    <select id="grade-value" @bind="editGrade">
+                        <option value="0">@(ed.Cell.AutoGrade is int a ? $"{L.T("Автоматично")} ({a})" : L.T("Без оцінки"))</option>
+                        @for (int g = Grades.Max; g >= 1; g--)
+                        {
+                            <option value="@g">@g — @L.T(Grades.Level(g))</option>
+                        }
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="grade-comment">@L.T("Коментар для учня")</label>
+                    <textarea id="grade-comment" maxlength="300" rows="3" @bind="editComment" @bind:event="oninput"></textarea>
+                </div>
+                <ErrorAlert Message="@editError" />
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn" @onclick="Close">@L.T("Скасувати")</button>
+                <button type="button" class="btn primary" disabled="@saving" @onclick="SaveGrade">@L.T("Зберегти")</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "group")] public Guid? GroupFromQuery { get; set; }
+
+    List<GroupDto>? groups;
+    GradebookDto? book;
+    Guid groupId;
+    string? error, find, editError;
+    string sort = "name";
+
+    (GradebookStudentDto Student, GradeCellDto Cell)? editing;
+    int editGrade;
+    string? editComment;
+    bool saving;
+
+    IEnumerable<GradebookStudentDto> Visible
+    {
+        get
+        {
+            var list = book!.Students.AsEnumerable();
+            if (!string.IsNullOrWhiteSpace(find))
+                list = list.Where(s => s.Name.Contains(find.Trim(), StringComparison.CurrentCultureIgnoreCase));
+            return sort switch
+            {
+                "avg-desc" => list.OrderByDescending(s => s.Average ?? -1).ThenBy(s => s.Name),
+                "avg-asc" => list.OrderBy(s => s.Average ?? 99).ThenBy(s => s.Name),
+                _ => list.OrderBy(s => s.Name)
+            };
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsTeacher) return;
+        try
+        {
+            groups = (await Api.GetAsync<List<GroupDto>>("api/groups")).Where(g => g.IsOwner).ToList();
+            if (groups.Count == 0) return;
+            groupId = GroupFromQuery is Guid q && groups.Any(g => g.Id == q) ? q : groups[0].Id;
+            await Load();
+        }
+        catch (ApiException ex) { error = ex.Message; }
+    }
+
+    async Task Load()
+    {
+        book = null;
+        error = null;
+        try { book = await Api.GetAsync<GradebookDto>($"api/groups/{groupId}/gradebook"); }
+        catch (ApiException ex) { error = ex.Message; }
+    }
+
+    async Task ChangeGroup(ChangeEventArgs e)
+    {
+        if (!Guid.TryParse(e.Value?.ToString(), out var id)) return;
+        groupId = id;
+        Nav.NavigateTo($"/gradebook?group={id}", replace: true);
+        await Load();
+    }
+
+    string TestTitle(Guid id) => book?.Tests.FirstOrDefault(t => t.TestId == id)?.Title ?? "";
+
+    static string GradeClass(int? g) => g switch
+    {
+        null => "none",
+        <= 3 => "low",
+        <= 6 => "mid",
+        <= 9 => "good",
+        _ => "high"
+    };
+
+    string CellTitle(GradeCellDto c)
+    {
+        var parts = new List<string>();
+        if (c.BestPercent is int p) parts.Add($"{L.T("Найкращий результат:")} {p} %, {L.T("спроб")}: {c.Attempts}");
+        else parts.Add(L.T("Ще не проходив"));
+        if (c.ManualGrade != null) parts.Add(L.T("Оцінку змінено вручну"));
+        if (!string.IsNullOrEmpty(c.Comment)) parts.Add(c.Comment);
+        return string.Join(" · ", parts);
+    }
+
+    void Open(GradebookStudentDto s, GradeCellDto c)
+    {
+        editing = (s, c);
+        editGrade = c.ManualGrade ?? 0;
+        editComment = c.Comment;
+        editError = null;
+    }
+
+    void Close() => editing = null;
+
+    async Task SaveGrade()
+    {
+        if (editing is not { } ed) return;
+        saving = true;
+        editError = null;
+        int? grade = editGrade == 0 ? null : editGrade;
+        try
+        {
+            await Api.PutAsync($"api/groups/{groupId}/grades", new SetGradeRequest(ed.Cell.TestId, ed.Student.UserId, grade, editComment));
+            ed.Cell.ManualGrade = grade;
+            ed.Cell.Comment = string.IsNullOrWhiteSpace(editComment) ? null : editComment.Trim();
+            var grades = ed.Student.Cells.Where(c => c.Grade != null).Select(c => (double)c.Grade!.Value).ToList();
+            ed.Student.Average = grades.Count == 0 ? null : Math.Round(grades.Average(), 1);
+            editing = null;
+        }
+        catch (ApiException ex) { editError = ex.Message; }
+        saving = false;
+    }
+
+    async Task Print() => await JS.InvokeVoidAsync("print");
+}

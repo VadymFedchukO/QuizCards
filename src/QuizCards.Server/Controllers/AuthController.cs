@@ -213,7 +213,7 @@ public class AuthController(AppDbContext db, SupabaseAuthClient auth, VerifyAtte
     {
         var p = await db.Profiles.FindAsync(UserId);
         if (p is null) return NotFoundError();
-        return new ProfileDto { Id = p.Id, PublicId = p.PublicId, DisplayName = p.DisplayName, Email = p.Email, AvatarUrl = p.AvatarUrl };
+        return ToDto(p);
     }
 
     /// <summary>Особиста аналітика: час за тестами, пройдені тести, улюблена тема, власні тести й набори.</summary>
@@ -261,7 +261,31 @@ public class AuthController(AppDbContext db, SupabaseAuthClient auth, VerifyAtte
         p.DisplayName = dto.DisplayName.Trim();
         p.AvatarUrl = dto.AvatarUrl;
         await db.SaveChangesAsync();
-        return new ProfileDto { Id = p.Id, PublicId = p.PublicId, DisplayName = p.DisplayName, Email = p.Email, AvatarUrl = p.AvatarUrl };
+        return ToDto(p);
+    }
+
+    /// <summary>
+    /// Вибір типу облікового запису: при першому вході або пізніше в профілі.
+    /// Якщо викладач стає учнем, його публічні матеріали зникають із пошуку:
+    /// тести стають закритими, а набори карток — доступними за посиланням.
+    /// </summary>
+    [HttpPut("me/role")]
+    public async Task<ActionResult<ProfileDto>> SetRole(SetRoleRequest req)
+    {
+        if (!Enum.IsDefined(req.Role)) return Error("Оберіть тип облікового запису.");
+        var p = await db.Profiles.FindAsync(UserId);
+        if (p is null) return NotFoundError();
+
+        if (req.Role == UserRole.Student && p.Role == UserRole.Teacher)
+        {
+            await db.Tests.Where(t => t.AuthorId == UserId && t.Visibility == Visibility.Public)
+                .ExecuteUpdateAsync(x => x.SetProperty(t => t.Visibility, Visibility.Private));
+            await db.Decks.Where(d => d.AuthorId == UserId && d.Visibility == Visibility.Public)
+                .ExecuteUpdateAsync(x => x.SetProperty(d => d.Visibility, Visibility.Link));
+        }
+        p.Role = req.Role;
+        await db.SaveChangesAsync();
+        return ToDto(p);
     }
 
     /// <summary>Створює рядок у profiles, якщо його ще немає.</summary>
@@ -294,5 +318,8 @@ public class AuthController(AppDbContext db, SupabaseAuthClient auth, VerifyAtte
     }
 
     static AuthResponse ToResponse(SupabaseAuthClient.Session s, Profile p) =>
-        new(s.AccessToken, s.RefreshToken, DateTimeOffset.UtcNow.AddSeconds(s.ExpiresIn), p.Id, p.Email, p.DisplayName, p.AvatarUrl);
+        new(s.AccessToken, s.RefreshToken, DateTimeOffset.UtcNow.AddSeconds(s.ExpiresIn), p.Id, p.Email, p.DisplayName, p.AvatarUrl, p.Role);
+
+    static ProfileDto ToDto(Profile p) =>
+        new() { Id = p.Id, PublicId = p.PublicId, DisplayName = p.DisplayName, Email = p.Email, AvatarUrl = p.AvatarUrl, Role = p.Role };
 }

@@ -32,6 +32,13 @@ public class LocalizationTests : IDisposable
     }
 
     [Fact]
+    public void English_ScoreAndAnalyticsHeading()
+    {
+        Assert.Equal("of", L.T("із"));
+        Assert.Equal("Questions", L.T("Запитання тесту"));
+    }
+
+    [Fact]
     public void English_FormatsTemplates() =>
         Assert.Equal("Question 2 of 10", L.F("Запитання {0} з {1}", 2, 10));
 

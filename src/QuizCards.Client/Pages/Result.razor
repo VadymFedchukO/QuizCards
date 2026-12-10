@@ -15,7 +15,7 @@ else
     <div class="box result-head">
         <h1>@result.TestTitle</h1>
         <div class="big-score">@result.Percent %</div>
-        <p>@L.T("Набрано") <b>@result.Score.ToString("0.##")</b> @L.T("з") <b>@result.MaxScore.ToString("0.##")</b> @L.T("балів")</p>
+        <p>@L.T("Набрано") <b>@result.Score.ToString("0.##")</b> @L.T("із") <b>@result.MaxScore.ToString("0.##")</b> @L.T("балів")</p>
         @if (result.Status == AttemptStatus.Expired)
         {
             <div class="alert warn">@L.T("Час вийшов — зараховано відповіді, збережені до завершення часу.")</div>

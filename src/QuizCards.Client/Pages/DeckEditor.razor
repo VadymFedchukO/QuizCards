@@ -2,6 +2,7 @@
 @page "/decks/{Id:guid}/edit"
 @inject ApiClient Api
 @inject NavigationManager Nav
+@inject AuthService Auth
 
 <PageTitle>@(Id is null ? L.T("Новий набір") : L.T("Редагування набору")) — QuizCards</PageTitle>
 
@@ -44,9 +45,13 @@ else
                     <select id="df-visibility" @bind="deck.Visibility">
                         @foreach (var v in VisibilityOptions.ForDecks)
                         {
-                            <option value="@v">@Names.Of(v)</option>
+                            <option value="@v" disabled="@(!RoleRules.CanUse(Auth.Role, v) && deck.Visibility != v)">@Names.Of(v)@(RoleRules.CanUse(Auth.Role, v) ? "" : " " + L.T("(лише для викладачів)"))</option>
                         }
                     </select>
+                    @if (!Auth.IsTeacher)
+                    {
+                        <span class="muted field-hint">@L.T("Публікувати в загальному пошуку можуть лише викладачі. Своїм матеріалом можна поділитися за посиланням або кодом.")</span>
+                    }
                 </div>
             </div>
         </div>

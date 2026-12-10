@@ -2,6 +2,7 @@
 @page "/tests/{Id:guid}/edit"
 @inject ApiClient Api
 @inject NavigationManager Nav
+@inject AuthService Auth
 
 <PageTitle>@(Id is null ? L.T("Новий тест") : L.T("Редагування тесту")) — QuizCards</PageTitle>
 
@@ -54,9 +55,13 @@ else
                         <select id="tf-visibility" @bind="test.Visibility">
                             @foreach (var v in VisibilityOptions.ForTests)
                             {
-                                <option value="@v">@Names.Of(v)</option>
+                                <option value="@v" disabled="@(!RoleRules.CanUse(Auth.Role, v) && test.Visibility != v)">@Names.Of(v)@(RoleRules.CanUse(Auth.Role, v) ? "" : " " + L.T("(лише для викладачів)"))</option>
                             }
                         </select>
+                        @if (!Auth.IsTeacher)
+                        {
+                            <span class="muted field-hint">@L.T("Публікувати в загальному пошуку можуть лише викладачі. Своїм матеріалом можна поділитися за посиланням або кодом.")</span>
+                        }
                     </div>
 
                     @if (test.Visibility == Visibility.Password)

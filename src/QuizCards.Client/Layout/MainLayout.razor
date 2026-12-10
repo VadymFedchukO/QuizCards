@@ -2,10 +2,11 @@
 @implements IDisposable
 @inject AuthService Auth
 @inject NavigationManager Nav
+@inject ApiClient Api
 
 @* Основний каркас: меню ліворуч, сторінка праворуч, перемикач мови — праворуч угорі.
    На телефоні меню ховається, а зверху з'являється шапка з кнопкою «☰» ліворуч. *@
-<div class="layout @(menuOpen ? "menu-open" : null)">
+<div class="layout @(menuOpen ? "menu-open" : null) @(needsRole ? "choosing-role" : null)">
     <header class="topbar">
         <button type="button" class="menu-btn" aria-label="@L.T("Відкрити меню")" aria-expanded="@(menuOpen ? "true" : "false")" @onclick="ToggleMenu">
             <Icon Name="menu" />
@@ -36,14 +37,24 @@
             </a>
         </div>
 
-        @* Кнопка «Групи»: сторінка з моїми групами, пошуком і створенням групи *@
+        @* Кнопка «Групи»: у викладача — його класи (створення груп), в учня — групи, до яких він приєднався *@
         <div class="create join">
             <NavLink class="btn full create-btn join-btn" href="/groups">
-                <Icon Name="users" /> @L.T("Групи")
+                <Icon Name="users" /> @(Auth.IsTeacher ? L.T("Мої класи") : L.T("Групи"))
             </NavLink>
         </div>
 
+        @* Кабінет викладача і вікно учня відрізняються другим пунктом меню *@
+        <span class="nav-section muted">@(Auth.IsTeacher ? L.T("Кабінет викладача") : L.T("Навчання"))</span>
         <NavLink class="nav" href="/" Match="NavLinkMatch.All">@L.T("Головна")</NavLink>
+        @if (Auth.IsTeacher)
+        {
+            <NavLink class="nav" href="/gradebook">@L.T("Журнал оцінок")</NavLink>
+        }
+        else
+        {
+            <NavLink class="nav" href="/assignments">@L.T("Мої завдання")</NavLink>
+        }
         <NavLink class="nav" href="/library">@L.T("Бібліотека")</NavLink>
         <NavLink class="nav" href="/profile">@L.T("Профіль")</NavLink>
 
@@ -64,6 +75,10 @@
                 <span class="user-text">
                     <b>@context.User.Identity?.Name</b>
                     <span class="muted">@context.User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value</span>
+                    @if (Auth.Role is UserRole role)
+                    {
+                        <span class="role-badge @(role == UserRole.Teacher ? "teacher" : "student")">@Names.Of(role)</span>
+                    }
                 </span>
             </a>
         </AuthorizeView>
@@ -73,14 +88,43 @@
     <main class="content">
         @* Перемикач мови праворуч угорі; на телефоні він у шапці *@
         <div class="content-top"><LangSwitch /></div>
-        @Body
+        @if (needsRole)
+        {
+            @* Перший вхід: користувач обирає, у якому вікні працюватиме *@
+            <RolePicker />
+        }
+        else
+        {
+            @Body
+        }
     </main>
 </div>
 
 @code {
     bool menuOpen;
 
-    protected override void OnInitialized() => Nav.LocationChanged += OnLocationChanged;
+    bool needsRole;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Nav.LocationChanged += OnLocationChanged;
+        Auth.AuthenticationStateChanged += OnAuthChanged;
+
+        // Сеанс, збережений до появи ролей, ролі не містить — беремо її з профілю.
+        var session = await Auth.GetSessionAsync();
+        if (session != null && session.Role is null)
+        {
+            try { await Auth.SyncRoleAsync(await Api.GetAsync<ProfileDto>("api/auth/me")); }
+            catch (ApiException) { }
+        }
+        needsRole = session != null && Auth.Role is null;
+    }
+
+    void OnAuthChanged(Task<AuthenticationState> _)
+    {
+        needsRole = Auth.Role is null && needsRole;
+        InvokeAsync(StateHasChanged);
+    }
 
     // Після переходу на іншу сторінку меню на телефоні закривається само
     void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
@@ -100,5 +144,9 @@
         Nav.NavigateTo("/login");
     }
 
-    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
+    public void Dispose()
+    {
+        Nav.LocationChanged -= OnLocationChanged;
+        Auth.AuthenticationStateChanged -= OnAuthChanged;
+    }
 }

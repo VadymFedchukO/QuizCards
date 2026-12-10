@@ -80,6 +80,7 @@ public class GroupsController(AppDbContext db, TestPasswordVault vault) : ApiCon
     [HttpPost]
     public async Task<ActionResult<Guid>> Create(CreateGroupRequest req)
     {
+        if (!RoleRules.CanCreateGroups(await db.RoleOfAsync(UserId))) return Error(RoleRules.GroupError, StatusCodes.Status403Forbidden);
         var name = (req.Name ?? "").Trim();
         if (name.Length == 0) return Error("Введіть назву групи.");
         if (name.Length > MaxNameLength) return Error($"Назва групи — до {MaxNameLength} символів.");

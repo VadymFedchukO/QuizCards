@@ -20,6 +20,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<GroupMember> GroupMembers => Set<GroupMember>();
     public DbSet<GroupTest> GroupTests => Set<GroupTest>();
     public DbSet<GroupDeck> GroupDecks => Set<GroupDeck>();
+    public DbSet<GroupGrade> GroupGrades => Set<GroupGrade>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
     {
@@ -27,6 +28,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         builder.Properties<QuestionType>().HaveConversion<string>();
         builder.Properties<Visibility>().HaveConversion<string>();
         builder.Properties<AttemptStatus>().HaveConversion<string>();
+        builder.Properties<UserRole>().HaveConversion<string>();
     }
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -125,6 +127,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasOne(x => x.Deck).WithMany().HasForeignKey(x => x.DeckId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<Profile>().WithMany().HasForeignKey(x => x.AddedById);
             e.HasIndex(x => x.DeckId);
+        });
+
+        b.Entity<GroupGrade>(e =>
+        {
+            e.HasKey(x => new { x.GroupId, x.TestId, x.UserId });
+            e.Property(x => x.Comment).HasMaxLength(300);
+            e.HasOne<Group>().WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Test>().WithMany().HasForeignKey(x => x.TestId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Profile>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.ToTable(t => t.HasCheckConstraint("ck_group_grades_grade", "grade IS NULL OR grade BETWEEN 1 AND 12"));
         });
 
         b.Entity<SavedItem>(e =>

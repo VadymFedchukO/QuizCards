@@ -18,6 +18,9 @@ public class Profile
 
     /// <summary>Коли користувач востаннє заходив на сайт (для лічильника «користувачів за сьогодні»).</summary>
     public DateTimeOffset? LastSeenAt { get; set; }
+
+    /// <summary>Тип облікового запису (учень / викладач); null — ще не обрано при першому вході.</summary>
+    public UserRole? Role { get; set; }
 }
 
 public class Test
@@ -224,4 +227,16 @@ public class GroupDeck
     /// <summary>Хто додав набір (автор групи або учасник з дозволом).</summary>
     public Guid AddedById { get; set; }
     public DateTimeOffset AddedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>Оцінка, яку викладач виставив учню за тест у групі вручну (замість обчисленої автоматично).</summary>
+public class GroupGrade
+{
+    public Guid GroupId { get; set; }
+    public Guid TestId { get; set; }
+    public Guid UserId { get; set; }
+    /// <summary>1–12; null — лишається автоматична оцінка, збережено лише коментар.</summary>
+    public int? Grade { get; set; }
+    public string? Comment { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

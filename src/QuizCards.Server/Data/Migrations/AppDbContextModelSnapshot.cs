@@ -340,6 +340,48 @@ namespace QuizCards.Server.Data.Migrations
                     b.ToTable("group_decks", (string)null);
                 });
 
+            modelBuilder.Entity("QuizCards.Server.Data.GroupGrade", b =>
+                {
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_id");
+
+                    b.Property<Guid>("TestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("test_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("comment");
+
+                    b.Property<int?>("Grade")
+                        .HasColumnType("integer")
+                        .HasColumnName("grade");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("GroupId", "TestId", "UserId")
+                        .HasName("pk_group_grades");
+
+                    b.HasIndex("TestId")
+                        .HasDatabaseName("ix_group_grades_test_id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_group_grades_user_id");
+
+                    b.ToTable("group_grades", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_group_grades_grade", "grade IS NULL OR grade BETWEEN 1 AND 12");
+                        });
+                });
+
             modelBuilder.Entity("QuizCards.Server.Data.GroupMember", b =>
                 {
                     b.Property<Guid>("GroupId")
@@ -434,6 +476,10 @@ namespace QuizCards.Server.Data.Migrations
                         .HasMaxLength(6)
                         .HasColumnType("character varying(6)")
                         .HasColumnName("public_id");
+
+                    b.Property<string>("Role")
+                        .HasColumnType("text")
+                        .HasColumnName("role");
 
                     b.HasKey("Id")
                         .HasName("pk_profiles");
@@ -753,6 +799,30 @@ namespace QuizCards.Server.Data.Migrations
                         .HasConstraintName("fk_group_decks_groups_group_id");
 
                     b.Navigation("Deck");
+                });
+
+            modelBuilder.Entity("QuizCards.Server.Data.GroupGrade", b =>
+                {
+                    b.HasOne("QuizCards.Server.Data.Group", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_group_grades_groups_group_id");
+
+                    b.HasOne("QuizCards.Server.Data.Test", null)
+                        .WithMany()
+                        .HasForeignKey("TestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_group_grades_tests_test_id");
+
+                    b.HasOne("QuizCards.Server.Data.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_group_grades_profiles_user_id");
                 });
 
             modelBuilder.Entity("QuizCards.Server.Data.GroupMember", b =>

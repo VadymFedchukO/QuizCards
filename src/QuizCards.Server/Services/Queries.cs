@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using QuizCards.Server.Data;
 using QuizCards.Shared;
 
@@ -43,6 +44,10 @@ public static class Queries
         authorId == userId || visibility != Visibility.Private;
 
     /// <summary>Короткий код доступу без схожих символів (0/O, 1/I).</summary>
+    /// <summary>Тип облікового запису користувача (null — ще не обрано).</summary>
+    public static Task<UserRole?> RoleOfAsync(this AppDbContext db, Guid userId) =>
+        db.Profiles.Where(p => p.Id == userId).Select(p => p.Role).FirstOrDefaultAsync();
+
     public static string NewAccessCode()
     {
         const string alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";

@@ -1,0 +1,113 @@
+@page "/assignments"
+@inject ApiClient Api
+
+<PageTitle>@L.T("Мої завдання — QuizCards")</PageTitle>
+
+<h1>@L.T("Мої завдання")</h1>
+<p class="muted page-lead">@L.T("Тести, які викладачі надали вашим групам, з терміном виконання та оцінкою.")</p>
+
+@if (items is null)
+{
+    <ErrorAlert Message="@error" />
+    if (error is null) { <Loading /> }
+}
+else if (items.Count == 0)
+{
+    <div class="box empty-box">
+        <p>@L.T("Завдань поки немає.")</p>
+        <p class="muted">@L.T("Приєднайтеся до групи за кодом, який дасть викладач, — і тести, надані групі, з'являться тут. А поки можна навчатися самостійно: створювати власні тести й флешкартки.")</p>
+        <div class="row">
+            <a class="btn primary" href="/groups">@L.T("Приєднатися до групи")</a>
+            <a class="btn" href="/decks/new">@L.T("Створити флешкартки")</a>
+        </div>
+    </div>
+}
+else
+{
+    <div class="stats assignments-stats">
+        <div class="stat"><span class="muted">@L.T("Треба виконати")</span><b>@items.Count(a => a.Status == AssignmentStatus.Todo)</b></div>
+        <div class="stat"><span class="muted">@L.T("Виконано")</span><b>@items.Count(a => a.Status == AssignmentStatus.Done)</b></div>
+        <div class="stat"><span class="muted">@L.T("Прострочено")</span><b>@items.Count(a => a.Status == AssignmentStatus.Overdue)</b></div>
+        <div class="stat"><span class="muted">@L.T("Середня оцінка")</span><b>@(Average?.ToString("0.0") ?? "—")</b></div>
+    </div>
+
+    <div class="segmented assignments-filter" role="group" aria-label="@L.T("Фільтр завдань")">
+        <button type="button" class="@(filter == null ? "on" : "")" @onclick="() => filter = null">@L.T("Усі")</button>
+        <button type="button" class="@(filter == AssignmentStatus.Todo ? "on" : "")" @onclick="() => filter = AssignmentStatus.Todo">@L.T("Треба виконати")</button>
+        <button type="button" class="@(filter == AssignmentStatus.Done ? "on" : "")" @onclick="() => filter = AssignmentStatus.Done">@L.T("Виконані")</button>
+        <button type="button" class="@(filter == AssignmentStatus.Overdue ? "on" : "")" @onclick="() => filter = AssignmentStatus.Overdue">@L.T("Прострочені")</button>
+    </div>
+
+    <div class="assignment-list">
+        @foreach (var a in items.Where(a => filter == null || a.Status == filter))
+        {
+            <div class="box assignment @a.Status.ToString().ToLower()" @key="(a.GroupId, a.TestId)">
+                <div class="assignment-main">
+                    <span class="assignment-status">@StatusText(a.Status)</span>
+                    <h3><a href="/tests/@a.TestId">@a.Title</a></h3>
+                    <span class="muted">
+                        @a.GroupName · @L.T("викладач") @a.TeacherName · @a.QuestionCount @L.T("запит.")
+                        @if (!string.IsNullOrWhiteSpace(a.Topic)) { <text> · @L.T(a.Topic)</text> }
+                    </span>
+                    <span class="muted">
+                        @if (a.ExpiresAt is { } e)
+                        {
+                            @L.T("Виконати до") <b>@e.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</b>
+                        }
+                        else
+                        {
+                            @L.T("Без терміну")
+                        }
+                    </span>
+                    @if (!string.IsNullOrEmpty(a.Comment))
+                    {
+                        <span class="assignment-comment">@L.T("Коментар викладача:") @a.Comment</span>
+                    }
+                </div>
+                <div class="assignment-side">
+                    @if (a.Grade is int g)
+                    {
+                        <span class="assignment-grade" title="@L.T(Grades.Level(g))"><b>@g</b><span>/ @Grades.Max</span></span>
+                        <span class="muted">@a.BestPercent %</span>
+                    }
+                    @if (a.Status == AssignmentStatus.Todo)
+                    {
+                        <a class="btn primary" href="/tests/@a.TestId">@L.T("Пройти")</a>
+                    }
+                    else if (a.Status == AssignmentStatus.Done)
+                    {
+                        <a class="btn" href="/tests/@a.TestId">@L.T("Відкрити")</a>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    List<AssignmentDto>? items;
+    AssignmentStatus? filter;
+    string? error;
+
+    double? Average
+    {
+        get
+        {
+            var g = items!.Where(a => a.Grade != null).Select(a => (double)a.Grade!.Value).ToList();
+            return g.Count == 0 ? null : g.Average();
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { items = await Api.GetAsync<List<AssignmentDto>>("api/assignments"); }
+        catch (ApiException ex) { error = ex.Message; }
+    }
+
+    static string StatusText(AssignmentStatus s) => L.T(s switch
+    {
+        AssignmentStatus.Done => "Виконано",
+        AssignmentStatus.Overdue => "Прострочено",
+        _ => "Треба виконати"
+    });
+}

@@ -74,6 +74,7 @@ public class TestsController(AppDbContext db, AttemptService attempts, TestPassw
     public async Task<ActionResult<Guid>> Create(TestEditDto dto)
     {
         if (TestLogic.Validate(dto) is string err) return Error(err);
+        if (!RoleRules.CanUse(await db.RoleOfAsync(UserId), dto.Visibility)) return Error(RoleRules.PublishError);
 
         var t = new Test { AuthorId = UserId, AccessCode = await UniqueCodeAsync() };
         TestLogic.Apply(t, dto);
@@ -90,6 +91,8 @@ public class TestsController(AppDbContext db, AttemptService attempts, TestPassw
         if (t is null) return NotFoundError("Тест не знайдено");
         if (t.AuthorId != UserId) return Forbidden();
         if (TestLogic.Validate(dto, t.PasswordHash != null) is string err) return Error(err);
+        if (dto.Visibility != t.Visibility && !RoleRules.CanUse(await db.RoleOfAsync(UserId), dto.Visibility))
+            return Error(RoleRules.PublishError);
 
         var oldHash = t.PasswordHash;
         TestLogic.Apply(t, dto);

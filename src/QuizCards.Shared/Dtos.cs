@@ -43,7 +43,8 @@ public record AuthResponse(
     Guid UserId,
     string Email,
     string DisplayName,
-    string? AvatarUrl = null);
+    string? AvatarUrl = null,
+    UserRole? Role = null);
 
 public class ProfileDto
 {
@@ -52,7 +53,12 @@ public class ProfileDto
     public string DisplayName { get; set; } = "";
     public string Email { get; set; } = "";
     public string? AvatarUrl { get; set; }
+    /// <summary>Тип облікового запису; null — користувач ще не обрав (перший вхід).</summary>
+    public UserRole? Role { get; set; }
 }
+
+/// <summary>Вибір або зміна типу облікового запису.</summary>
+public record SetRoleRequest(UserRole Role);
 
 /// <summary>Коротка особиста аналітика на сторінці профілю.</summary>
 public class ProfileStatsDto
@@ -504,3 +510,79 @@ public record SetGroupPasswordRequest(string? Password);
 public record AddGroupTestRequest(Guid TestId, DateTimeOffset? ExpiresAt = null);
 public record AddGroupDeckRequest(Guid DeckId);
 public record SetCanShareRequest(bool CanShare);
+
+// ---------- Кабінет викладача: журнал оцінок ----------
+
+/// <summary>Журнал оцінок групи: учні × тести, надані групі.</summary>
+public class GradebookDto
+{
+    public Guid GroupId { get; set; }
+    public string GroupName { get; set; } = "";
+    public List<GradebookTestDto> Tests { get; set; } = new();
+    public List<GradebookStudentDto> Students { get; set; } = new();
+}
+
+public class GradebookTestDto
+{
+    public Guid TestId { get; set; }
+    public string Title { get; set; } = "";
+    public DateTimeOffset AddedAt { get; set; }
+    public DateTimeOffset? ExpiresAt { get; set; }
+}
+
+public class GradebookStudentDto
+{
+    public Guid UserId { get; set; }
+    public string Name { get; set; } = "";
+    public string? AvatarUrl { get; set; }
+    /// <summary>Клітинки в тому самому порядку, що й Tests.</summary>
+    public List<GradeCellDto> Cells { get; set; } = new();
+    /// <summary>Середня оцінка за виставленими клітинками (null — оцінок ще немає).</summary>
+    public double? Average { get; set; }
+}
+
+public class GradeCellDto
+{
+    public Guid TestId { get; set; }
+    /// <summary>Найкращий відсоток серед завершених спроб у час, поки тест був наданий групі.</summary>
+    public int? BestPercent { get; set; }
+    public int Attempts { get; set; }
+    /// <summary>Оцінка, обчислена з відсотка за 12-бальною шкалою.</summary>
+    public int? AutoGrade { get; set; }
+    /// <summary>Оцінка, яку викладач виставив вручну (має перевагу над автоматичною).</summary>
+    public int? ManualGrade { get; set; }
+    public string? Comment { get; set; }
+    /// <summary>Підсумкова оцінка: ручна, якщо є, інакше автоматична.</summary>
+    public int? Grade => ManualGrade ?? AutoGrade;
+}
+
+/// <param name="Grade">1–12 або null, щоб повернути автоматичну оцінку.</param>
+public record SetGradeRequest(Guid TestId, Guid UserId, int? Grade, string? Comment);
+
+// ---------- Вікно учня: мої завдання ----------
+
+[System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<AssignmentStatus>))]
+public enum AssignmentStatus
+{
+    Todo,     // ще не виконано, термін не минув
+    Done,     // є завершена спроба
+    Overdue   // термін минув, а спроби немає
+}
+
+/// <summary>Тест, наданий учню через групу.</summary>
+public class AssignmentDto
+{
+    public Guid TestId { get; set; }
+    public string Title { get; set; } = "";
+    public string? Topic { get; set; }
+    public int QuestionCount { get; set; }
+    public Guid GroupId { get; set; }
+    public string GroupName { get; set; } = "";
+    public string TeacherName { get; set; } = "";
+    public DateTimeOffset AddedAt { get; set; }
+    public DateTimeOffset? ExpiresAt { get; set; }
+    public AssignmentStatus Status { get; set; }
+    public int? BestPercent { get; set; }
+    public int? Grade { get; set; }
+    public string? Comment { get; set; }
+}

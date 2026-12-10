@@ -24,6 +24,38 @@ public class AuthService(HttpClient http, IJSRuntime js) : AuthenticationStatePr
     bool _loaded;
     bool _remember = true;
 
+    /// <summary>Тип облікового запису поточного користувача (null — ще не обрано або не увійшов).</summary>
+    public UserRole? Role => _session?.Role;
+
+    public bool IsTeacher => Role == UserRole.Teacher;
+
+    /// <summary>Обрати або змінити тип облікового запису. Повертає помилку або null.</summary>
+    public async Task<ApiError?> SetRoleAsync(UserRole role)
+    {
+        var token = await GetAccessTokenAsync();
+        if (token is null || _session is null) return new ApiError(L.T("Сеанс завершився. Увійдіть ще раз."));
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Put, "api/auth/me/role") { Content = JsonContent.Create(new SetRoleRequest(role)) };
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            var resp = await http.SendAsync(request);
+            if (!resp.IsSuccessStatusCode) return await ApiClient.ReadErrorAsync(resp);
+            await SaveAsync(_session with { Role = role }, _remember);
+            return null;
+        }
+        catch (HttpRequestException)
+        {
+            return new ApiError(L.T("Немає з'єднання з сервером."));
+        }
+    }
+
+    /// <summary>Сеанси, збережені до появи ролей, не мають поля Role — підтягуємо його з профілю.</summary>
+    public async Task SyncRoleAsync(ProfileDto me)
+    {
+        if (_session is null || _session.Role == me.Role) return;
+        await SaveAsync(_session with { Role = me.Role }, _remember);
+    }
+
     public async Task<AuthResponse?> GetSessionAsync()
     {
         if (!_loaded)
@@ -201,7 +233,8 @@ public class AuthService(HttpClient http, IJSRuntime js) : AuthenticationStatePr
             new Claim(ClaimTypes.NameIdentifier, s.UserId.ToString()),
             new Claim(ClaimTypes.Name, s.DisplayName),
             new Claim(ClaimTypes.Email, s.Email),
-            new Claim(AvatarClaim, s.AvatarUrl ?? "")
+            new Claim(AvatarClaim, s.AvatarUrl ?? ""),
+            new Claim(ClaimTypes.Role, s.Role?.ToString() ?? "")
         ], authenticationType: "supabase");
         return new AuthenticationState(new ClaimsPrincipal(identity));
     }

@@ -1,10 +1,11 @@
 @page "/groups"
 @inject ApiClient Api
 @inject NavigationManager Nav
+@inject AuthService Auth
 
 <PageTitle>@L.T("Групи — QuizCards")</PageTitle>
 
-<h1>@L.T("Групи")</h1>
+<h1>@(Auth.IsTeacher ? L.T("Мої класи") : L.T("Групи"))</h1>
 
 <div class="groups-tools">
     <form class="box groups-form" @onsubmit="SearchGroups">
@@ -17,6 +18,15 @@
         @if (searchError != null) { <span class="field-error">@searchError</span> }
     </form>
 
+    @if (!Auth.IsTeacher)
+    {
+        <div class="box groups-form groups-note">
+            <b>@L.T("Створювати групи можуть викладачі")</b>
+            <span class="muted">@L.T("Попросіть у викладача код групи й введіть його ліворуч. Тести, які викладач надасть групі, з'являться в розділі «Мої завдання».")</span>
+        </div>
+    }
+    else
+    {
     <form class="box groups-form" @onsubmit="CreateGroup">
         <label for="group-name">@L.T("Нова група")</label>
         <div class="groups-row">
@@ -36,6 +46,7 @@
         }
         @if (createError != null) { <span class="field-error">@createError</span> }
     </form>
+    }
 </div>
 
 @if (found != null)
@@ -85,7 +96,9 @@
 }
 else if (mine.Count == 0)
 {
-    <p class="muted">@L.T("Ви ще не берете участі в жодній групі. Знайдіть групу за кодом або створіть свою.")</p>
+    <p class="muted">@(Auth.IsTeacher
+        ? L.T("Ви ще не берете участі в жодній групі. Знайдіть групу за кодом або створіть свою.")
+        : L.T("Ви ще не берете участі в жодній групі. Знайдіть групу за кодом від викладача."))</p>
 }
 else
 {
